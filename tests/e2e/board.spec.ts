@@ -98,6 +98,7 @@ test('находит карточки по описанию в разных ви
   await register(page, 'Исполнитель')
   await page.getByRole('button', { name: 'Демо-доска', exact: true }).first().click()
   const example = 'Подготовить демо проекта'
+  await page.getByRole('button', { name: 'Фильтры' }).click()
   await page.getByLabel('Поиск карточек').fill('посмотреть метки')
   await expect(page.getByRole('button', { name: example, exact: true })).toBeVisible()
   await expect(
@@ -134,7 +135,7 @@ test('сохраняет карточку как шаблон и создаёт 
   await expect(done.getByText('Пример', { exact: true })).toBeVisible()
 })
 
-test('создание, перенос, push во вторую вкладку и порядок после перезагрузки', async ({
+test('быстрые переносы до ответа сервера, push во вторую вкладку и порядок после перезагрузки', async ({
   page,
   context,
 }) => {
@@ -143,23 +144,44 @@ test('создание, перенос, push во вторую вкладку и
   await createItem(page, '＋ Колонка', 'В работе')
   await createItem(page, '＋ Колонка', 'Готово')
   await createItem(page, '＋ Добавить карточку', 'Проверить сборку')
+  await createItem(page, '＋ Добавить карточку', 'Обновить описание')
   const second = await context.newPage()
   await second.goto(page.url())
   const source = page
     .locator('.lane')
     .filter({ has: page.getByRole('heading', { name: 'В работе' }) })
   const dest = page.locator('.lane').filter({ has: page.getByRole('heading', { name: 'Готово' }) })
-  await expect(second.locator('article')).toHaveText(/Проверить сборку/)
-  await source.locator('article').dragTo(dest.getByRole('button', { name: 'Добавить карточку' }))
-  await expect(dest.locator('article')).toHaveText(/Проверить сборку/)
+  const firstTitle = 'Проверить сборку'
+  const secondTitle = 'Обновить описание'
+  const originalOrder = [firstTitle, secondTitle]
+  const finalOrder = [secondTitle, firstTitle]
+  const sourceInSecondTab = second.getByRole('region', { name: 'Карточки: В работе' })
+  await expect(sourceInSecondTab.locator('article strong')).toHaveText(originalOrder)
+  let releaseMove!: () => void
+  const moveGate = new Promise<void>((resolve) => {
+    releaseMove = resolve
+  })
+  await page.route('**/api/cards/*/move', async (route) => {
+    await moveGate
+    await route.continue()
+  })
+  try {
+    const firstCard = source.locator('article').filter({ hasText: firstTitle })
+    const secondCard = source.locator('article').filter({ hasText: secondTitle })
+    await firstCard.dragTo(dest.getByRole('button', { name: 'Добавить карточку' }))
+    await expect(dest.locator('article strong')).toHaveText(firstTitle)
+    await secondCard.dragTo(dest.locator('article'))
+    await expect(dest.locator('article strong')).toHaveText(finalOrder)
+    await expect(source.locator('article')).toHaveCount(0)
+    await expect(sourceInSecondTab.locator('article strong')).toHaveText(originalOrder)
+  } finally {
+    releaseMove()
+  }
   await expect(
-    second
-      .locator('.lane')
-      .filter({ has: second.getByRole('heading', { name: 'Готово' }) })
-      .locator('article'),
-  ).toHaveText(/Проверить сборку/)
+    second.getByRole('region', { name: 'Карточки: Готово' }).locator('article strong'),
+  ).toHaveText(finalOrder)
   await page.reload()
-  await expect(dest.locator('article')).toHaveText(/Проверить сборку/)
+  await expect(dest.locator('article strong')).toHaveText(finalOrder)
 })
 
 test('два участника видят правки, смену роли и отзыв доступа в открытой доске', async ({

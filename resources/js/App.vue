@@ -42,6 +42,13 @@ const views = [
   { id: 'calendar', label: 'Календарь' },
 ] as const
 const view = ref<(typeof views)[number]['id']>('board')
+const navigationOpen = ref(false)
+const settingsOpen = ref(false)
+const filtersOpen = ref(false)
+const navigationToggle = ref<HTMLButtonElement>()
+const settingsToggle = ref<HTMLButtonElement>()
+const filtersToggle = ref<HTMLButtonElement>()
+let editorReturnFocus: HTMLButtonElement | undefined
 const myTasks = ref(false)
 const realtimeRevision = ref(0)
 const filters = ref(emptyCardFilters())
@@ -75,6 +82,8 @@ watch(
   () => store.selected,
   () => {
     filters.value = emptyCardFilters()
+    filtersOpen.value = false
+    closeSettings()
     members.value = []
   },
 )
@@ -147,6 +156,58 @@ const oauthErrors: Record<string, string> = {
   account_exists: 'Войдите по паролю и привяжите GitHub в меню профиля.',
   identity_in_use: 'Этот аккаунт GitHub уже привязан.',
   provider_unavailable: 'GitHub временно недоступен.',
+}
+function closeNavigation(restoreFocus = false) {
+  if (!navigationOpen.value) return
+  navigationOpen.value = false
+  if (restoreFocus) navigationToggle.value?.focus()
+}
+function closeSettings(restoreFocus = false) {
+  if (!settingsOpen.value) return
+  settingsOpen.value = false
+  if (restoreFocus) settingsToggle.value?.focus()
+}
+function closeOnFocusExit(event: FocusEvent, closePanel: () => void) {
+  if (
+    event.relatedTarget instanceof Node &&
+    event.currentTarget instanceof HTMLElement &&
+    !event.currentTarget.contains(event.relatedTarget)
+  )
+    closePanel()
+}
+function toggleNavigation() {
+  closeSettings()
+  navigationOpen.value = !navigationOpen.value
+}
+function toggleSettings() {
+  closeNavigation()
+  settingsOpen.value = !settingsOpen.value
+}
+function closeFilters(event: KeyboardEvent) {
+  if (!filtersOpen.value) return
+  event.stopPropagation()
+  filtersOpen.value = false
+  filtersToggle.value?.focus()
+}
+function selectView(next: (typeof views)[number]['id']) {
+  view.value = next
+  closeSettings(true)
+}
+function restoreSettingsFocus() {
+  if (settingsToggle.value?.getClientRects().length) settingsToggle.value.focus()
+}
+function closeActionMenu(event: Event) {
+  const menu = (event.currentTarget as HTMLElement).closest('details')
+  if (!menu || !(event.target instanceof HTMLElement) || !event.target.closest('button')) return
+  menu.open = false
+  menu.querySelector('summary')?.focus()
+}
+function closeDetails(event: KeyboardEvent) {
+  const menu = event.currentTarget as HTMLDetailsElement
+  if (!menu.open) return
+  event.stopPropagation()
+  menu.open = false
+  menu.querySelector('summary')?.focus()
 }
 function toggleRegister() {
   register.value = !register.value
@@ -231,6 +292,8 @@ async function authenticate() {
 async function logout() {
   await run(async () => {
     await request('/api/auth/logout', 'POST')
+    closeNavigation()
+    closeSettings()
     disconnect?.()
     store.reset()
     myTasks.value = false
@@ -239,6 +302,8 @@ async function logout() {
   })
 }
 async function select(id: number | null) {
+  closeNavigation(true)
+  closeSettings()
   const current = ++navigationVersion
   myTasks.value = false
   history.replaceState(null, '', id ? '/boards?board=' + id : '/boards')
@@ -246,6 +311,8 @@ async function select(id: number | null) {
   return current === navigationVersion
 }
 async function openMyTasks() {
+  closeNavigation(true)
+  closeSettings()
   navigationVersion++
   myTasks.value = true
   history.replaceState(null, '', '/boards?view=assigned')
@@ -269,6 +336,8 @@ function openInboxCard({ boardId, cardId }: { boardId: number; cardId: number })
 
 async function openCard(card: Card) {
   if (!store.active) return
+  closeNavigation(true)
+  closeSettings(true)
   cardActionError.value = ''
   detail.value = { boardId: store.active.id, cardId: card.id }
   await nextTick()
@@ -316,6 +385,13 @@ async function edit(
   if (boardId === undefined) return
   const entry = { kind, path, boardId, id: item?.id, remove }
   if (!canSave(entry)) return
+  editorReturnFocus = navigationOpen.value
+    ? navigationToggle.value
+    : settingsOpen.value
+      ? settingsToggle.value
+      : undefined
+  closeNavigation()
+  closeSettings()
   editor.value = entry
   template.value = null
   title.value = item?.title ?? ''
@@ -326,8 +402,13 @@ async function edit(
   firstField.value?.focus()
 }
 function close() {
-  dialog.value?.close()
+  if (dialog.value?.open) dialog.value.close()
+  else clearEditor()
+}
+function clearEditor() {
   editor.value = null
+  if (editorReturnFocus?.getClientRects().length) editorReturnFocus.focus()
+  editorReturnFocus = undefined
 }
 function canSave(entry: NonNullable<typeof editor.value>) {
   if (entry.boardId === null) return true
@@ -381,7 +462,7 @@ async function save() {
   })
 }
 function beginDrag(e: DragEvent, id: number) {
-  if (!store.can('cards.move')) {
+  if (busy.value || !store.can('cards.move')) {
     e.preventDefault()
     return
   }
@@ -398,9 +479,17 @@ function allowDrop(e: DragEvent, before: number | null = null) {
 }
 async function drop(column: Column, before: number | null) {
   const id = dragged.value
-  dragged.value = null
-  hover.value = null
-  if (id !== null && store.can('cards.move')) await run(() => store.move(id, column, before))
+  endDrag()
+  if (id !== null) await moveCard(id, column, before)
+}
+async function moveCard(id: number, column: Column, before: number | null = null) {
+  if (busy.value || !store.can('cards.move')) return
+  message.value = ''
+  try {
+    await store.move(id, column, before)
+  } catch (error) {
+    report(error)
+  }
 }
 const nouns = {
   доска: ['Новая доска', 'доску'],
@@ -454,51 +543,80 @@ const nouns = {
     </section>
   </main>
   <div v-else class="workspace">
-    <aside>
-      <div class="wordmark"><i /> Полоса</div>
-      <button class="nav" @click="select(null).catch(report)">▦ &nbsp; Мои доски</button>
+    <aside
+      class="workspace-sidebar"
+      :class="{ 'is-open': navigationOpen }"
+      @focusout="closeOnFocusExit($event, closeNavigation)"
+      @keydown.esc="closeNavigation(true)"
+    >
+      <div class="wordmark mobile-wordmark"><i /> Полоса</div>
       <button
-        class="nav"
-        :aria-current="myTasks ? 'page' : undefined"
-        @click="openMyTasks().catch(report)"
+        ref="navigationToggle"
+        type="button"
+        class="nav-toggle"
+        :aria-expanded="navigationOpen"
+        aria-controls="workspace-navigation"
+        @click="toggleNavigation"
       >
-        Мои задачи
+        Навигация
       </button>
-      <Inbox :key="user.id" :revision="realtimeRevision" @open="openInboxCard" />
-      <div class="side-label">
-        ДОСКИ <button title="Создать доску" @click="edit('доска', '/api/boards')">+</button>
-      </div>
-      <button
-        v-for="b in store.boards"
-        :key="b.id"
-        class="side-board"
-        :class="{ chosen: b.id === store.selected }"
-        @click="select(b.id).catch(report)"
-      >
-        <span class="dot" />{{ b.title }}
-      </button>
-      <details class="profile">
-        <summary>
-          <b>{{ user.name.slice(0, 1).toUpperCase() }}</b> {{ user.name }}
-        </summary>
-        <a href="/auth/github/redirect?intent=link">Привязать GitHub</a
-        ><button @click="logout">Выйти</button>
-      </details>
+      <nav id="workspace-navigation" class="sidebar-panel" aria-label="Рабочее пространство">
+        <div class="wordmark sidebar-wordmark"><i /> Полоса</div>
+        <button class="nav" @click="select(null).catch(report)">▦ &nbsp; Мои доски</button>
+        <button
+          class="nav"
+          :aria-current="myTasks ? 'page' : undefined"
+          @click="openMyTasks().catch(report)"
+        >
+          Мои задачи
+        </button>
+        <Inbox :key="user.id" :revision="realtimeRevision" @open="openInboxCard" />
+        <div class="side-label">
+          ДОСКИ <button title="Создать доску" @click="edit('доска', '/api/boards')">+</button>
+        </div>
+        <div class="sidebar-boards" role="region" aria-label="Список досок" tabindex="0">
+          <button
+            v-for="b in store.boards"
+            :key="b.id"
+            class="side-board"
+            :class="{ chosen: b.id === store.selected }"
+            :aria-current="b.id === store.selected ? 'page' : undefined"
+            @click="select(b.id).catch(report)"
+          >
+            <span class="dot" />{{ b.title }}
+          </button>
+        </div>
+        <details class="profile" @keydown.esc="closeDetails">
+          <summary>
+            <b>{{ user.name.slice(0, 1).toUpperCase() }}</b> {{ user.name }}
+          </summary>
+          <a href="/auth/github/redirect?intent=link">Привязать GitHub</a
+          ><button @click="logout">Выйти</button>
+        </details>
+      </nav>
     </aside>
     <main class="desk">
-      <header>
-        <button class="text" @click="select(null).catch(report)">Мои доски</button
-        ><span v-if="myTasks"> / &nbsp; Мои задачи</span>
-        <span v-else-if="store.active"> / &nbsp; {{ store.active.title }}</span>
-      </header>
-      <div v-if="message && !editor" class="error" role="alert">
+      <div v-if="message && !editor" class="error workspace-error" role="alert">
         {{ message }} <button aria-label="Закрыть" @click="message = ''">×</button>
       </div>
-      <MyTasks v-if="myTasks" :revision="realtimeRevision" @open="openAssignedTask" />
-      <template v-else-if="!store.active"
-        ><div class="page-head">
+      <div
+        v-if="myTasks"
+        class="workspace-content"
+        role="region"
+        aria-label="Назначенные задачи"
+        tabindex="0"
+      >
+        <MyTasks :revision="realtimeRevision" @open="openAssignedTask" />
+      </div>
+      <div
+        v-else-if="!store.active"
+        class="workspace-content"
+        role="region"
+        aria-label="Обзор досок"
+        tabindex="0"
+      >
+        <div class="page-head">
           <div>
-            <p class="kicker">РАБОЧЕЕ ПРОСТРАНСТВО</p>
             <h1>Мои доски</h1>
           </div>
           <button class="primary" @click="edit('доска', '/api/boards')">＋ Создать доску</button>
@@ -532,207 +650,282 @@ const nouns = {
                 : 'Добавьте колонки для этапов работы и карточки для задач.'
             }}
           </p>
-        </div></template
-      >
-      <template v-else
-        ><div class="page-head">
-          <div>
-            <p class="kicker">КАНБАН-ДОСКА</p>
-            <h1>{{ store.active.title }}</h1>
+        </div>
+      </div>
+      <template v-else>
+        <header
+          class="board-toolbar"
+          @focusout="closeOnFocusExit($event, closeSettings)"
+          @keydown.esc="closeSettings(true)"
+        >
+          <div class="board-title">
+            <h1 :title="store.active.title">{{ store.active.title }}</h1>
             <p v-if="store.role === 'viewer'" class="board-readonly">Только просмотр</p>
           </div>
-          <div class="actions board-actions">
-            <BoardTeam
-              v-if="store.role"
-              :key="store.active.id"
-              :board="store.active"
-              :role="store.role"
-              @access-changed="syncAccess"
-            />
-            <BoardArchive
-              v-if="store.role"
-              :key="store.active.id"
-              :board-id="store.active.id"
-              :columns="store.active.columns"
-              :can-restore="store.can('cards.delete')"
-              :revision="realtimeRevision"
-              @changed="syncBoard"
-            />
-            <details v-if="store.can('board.rename') || store.role === 'owner'">
-              <summary aria-label="Действия с доской">•••</summary>
-              <div class="menu">
+          <button
+            ref="settingsToggle"
+            type="button"
+            class="board-settings-toggle"
+            :aria-expanded="settingsOpen"
+            aria-controls="board-settings"
+            :aria-describedby="filtersActive ? 'board-filters-active' : undefined"
+            @click="toggleSettings"
+          >
+            Настройки доски
+            <span v-if="filtersActive" class="filter-indicator" aria-hidden="true">●</span>
+          </button>
+          <div id="board-settings" class="board-settings" :class="{ 'is-open': settingsOpen }">
+            <div class="board-controls">
+              <div class="board-views" role="group" aria-label="Представление доски">
                 <button
-                  v-if="store.can('board.rename')"
-                  @click="edit('доска', '/api/boards', store.active)"
+                  v-for="option in views"
+                  :key="option.id"
+                  :aria-pressed="view === option.id"
+                  @click="selectView(option.id)"
                 >
-                  Переименовать доску</button
-                ><button
-                  v-if="store.role === 'owner'"
-                  @click="edit('доска', '/api/boards', store.active, true)"
-                >
-                  Удалить доску
+                  {{ option.label }}
                 </button>
               </div>
-            </details>
-            <button
-              v-if="store.can('columns.create')"
-              class="primary"
-              @click="edit('колонка', '/api/boards/' + store.active.id + '/columns')"
-            >
-              ＋ Колонка
-            </button>
-          </div>
-        </div>
-        <div class="board-views" role="group" aria-label="Представление доски">
-          <button
-            v-for="option in views"
-            :key="option.id"
-            :aria-pressed="view === option.id"
-            @click="view = option.id"
-          >
-            {{ option.label }}
-          </button>
-        </div>
-        <BoardFilters
-          v-model="filters"
-          :user-id="user.id"
-          :members="filterMembers"
-          :labels="filterLabels"
-          :active="filtersActive"
-        />
-        <p v-if="memberError" class="error" role="status">
-          Не удалось загрузить имена исполнителей.
-          <button class="secondary" @click="membersRetry++">Повторить</button>
-        </p>
-        <BoardViews
-          v-if="view !== 'board'"
-          :key="store.active.id"
-          :view="view"
-          :columns="filteredColumns"
-          :members="filterMembers"
-          :filtered="filtersActive"
-          :can-complete="store.can('cards.edit')"
-          :busy="busy"
-          @open="openCard"
-          @complete="completeCard"
-        />
-        <div
-          v-else-if="filtersActive && !filteredColumns.some(({ cards }) => cards.length)"
-          class="empty"
-        >
-          <h2>Карточки не найдены</h2>
-        </div>
-        <div v-else class="lanes">
-          <section
-            v-for="(col, i) in store.active.columns"
-            :key="col.id"
-            class="lane"
-            :class="'lane-' + (i % 3)"
-            @dragover="allowDrop($event)"
-            @drop.prevent="drop(col, null)"
-          >
-            <div class="lane-head">
-              <span class="dot" />
-              <h2>{{ col.title }}</h2>
-              <small
-                v-if="col.wip_limit"
-                class="wip-count"
-                :class="{ 'wip-exceeded': col.cards.length > col.wip_limit }"
+              <button
+                ref="filtersToggle"
+                type="button"
+                class="secondary board-filter-toggle"
+                :aria-expanded="filtersOpen"
+                aria-controls="board-filters"
+                :aria-describedby="filtersActive ? 'board-filters-active' : undefined"
+                @click="filtersOpen = !filtersOpen"
+                @keydown.esc="closeFilters"
               >
-                <span>{{ col.cards.length }} из {{ col.wip_limit }}</span>
-                <span v-if="col.cards.length > col.wip_limit"> · Лимит превышен</span>
-              </small>
-              <small v-else>{{ col.cards.length }}</small>
-              <details v-if="store.can('columns.edit') || store.can('columns.delete')">
-                <summary :aria-label="'Действия с колонкой ' + col.title">•••</summary>
-                <div class="menu">
-                  <button
-                    v-if="store.can('columns.edit')"
-                    @click="edit('колонка', '/api/boards/' + store.active.id + '/columns', col)"
-                  >
-                    Настройки колонки</button
-                  ><button
-                    v-if="store.can('columns.delete')"
-                    @click="
-                      edit('колонка', '/api/boards/' + store.active.id + '/columns', col, true)
-                    "
-                  >
-                    Удалить колонку
-                  </button>
-                </div>
-              </details>
-            </div>
-            <article
-              v-for="card in filteredColumns[i]?.cards"
-              :key="card.id"
-              :draggable="store.can('cards.move')"
-              :class="{ target: hover === String(card.id) }"
-              @dragstart="beginDrag($event, card.id)"
-              @dragend="endDrag"
-              @dragover.stop="allowDrop($event, card.id)"
-              @drop.stop.prevent="drop(col, card.id)"
-            >
-              <button class="card-body" :aria-label="card.title" @click="openCard(card)">
-                <strong>{{ card.title }}</strong>
-                <span v-if="card.description" class="card-description">{{ card.description }}</span>
-                <span v-if="card.labels.length" class="card-meta-labels">
-                  <span v-for="label in card.labels" :key="label.name">
-                    <i :style="{ background: label.color }" aria-hidden="true" />{{ label.name }}
-                  </span>
-                </span>
-                <small v-if="card.completed" class="card-status">Выполнено</small>
-                <time v-if="card.due_date" class="card-status" :datetime="card.due_date">
-                  Срок {{ card.due_date.split('-').reverse().join('.') }}
-                </time>
+                Фильтры
+                <span v-if="filtersActive" class="filter-indicator" aria-hidden="true">●</span>
               </button>
-              <details v-if="store.can('cards.delete') || store.can('cards.move')">
-                <summary :aria-label="'Действия с карточкой ' + card.title">•••</summary>
-                <div class="menu">
-                  <button
-                    v-if="store.can('cards.delete')"
-                    :disabled="busy"
-                    @click="archiveCard(card)"
-                  >
-                    Архивировать карточку
-                  </button>
-                  <button
-                    v-if="store.can('cards.delete')"
-                    @click="edit('карточка', '/api/columns/' + col.id + '/cards', card, true)"
-                  >
-                    Удалить карточку
-                  </button>
-                  <template v-if="store.can('cards.move')">
+              <span v-if="filtersActive" id="board-filters-active" hidden>Фильтры применены</span>
+              <div
+                id="board-filters"
+                class="board-filter-panel"
+                :hidden="!filtersOpen"
+                @keydown.esc="closeFilters"
+              >
+                <BoardFilters
+                  v-model="filters"
+                  :user-id="user.id"
+                  :members="filterMembers"
+                  :labels="filterLabels"
+                  :active="filtersActive"
+                />
+                <p v-if="memberError" class="error board-filters-status" role="status">
+                  Не удалось загрузить имена исполнителей.
+                  <button class="secondary" @click="membersRetry++">Повторить</button>
+                </p>
+              </div>
+              <div class="actions board-actions">
+                <BoardTeam
+                  v-if="store.role"
+                  :key="store.active.id"
+                  :board="store.active"
+                  :role="store.role"
+                  @access-changed="syncAccess"
+                  @opened="closeSettings()"
+                  @closed="restoreSettingsFocus"
+                />
+                <BoardArchive
+                  v-if="store.role"
+                  :key="store.active.id"
+                  :board-id="store.active.id"
+                  :columns="store.active.columns"
+                  :can-restore="store.can('cards.delete')"
+                  :revision="realtimeRevision"
+                  @changed="syncBoard"
+                  @opened="closeSettings()"
+                  @closed="restoreSettingsFocus"
+                />
+                <details
+                  v-if="store.can('board.rename') || store.role === 'owner'"
+                  @keydown.esc="closeDetails"
+                >
+                  <summary aria-label="Действия с доской">
+                    <span class="board-actions-icon" aria-hidden="true">•••</span>
+                    <span class="board-actions-label">Действия с доской</span>
+                  </summary>
+                  <div class="menu" @click="closeActionMenu">
                     <button
-                      v-for="dest in store.active.columns"
-                      :key="dest.id"
-                      @click="run(() => store.move(card.id, dest, null))"
+                      v-if="store.can('board.rename')"
+                      @click="edit('доска', '/api/boards', store.active)"
                     >
-                      В конец · {{ dest.title }}
+                      Переименовать доску</button
+                    ><button
+                      v-if="store.role === 'owner'"
+                      @click="edit('доска', '/api/boards', store.active, true)"
+                    >
+                      Удалить доску
                     </button>
-                  </template>
-                </div>
-              </details>
-            </article>
-            <button
-              v-if="store.can('cards.create')"
-              class="add-card"
-              @click="edit('карточка', '/api/columns/' + col.id + '/cards')"
-            >
-              ＋ Добавить карточку
-            </button>
-          </section>
-          <div v-if="!store.active.columns.length" class="empty">
-            <h2>
-              {{
-                store.can('columns.create')
-                  ? 'Добавьте первую колонку'
-                  : 'На доске пока нет колонок'
-              }}
-            </h2>
-            <p v-if="store.can('columns.create')">Каждая колонка обозначает этап работы.</p>
+                  </div>
+                </details>
+                <button
+                  v-if="store.can('columns.create')"
+                  class="primary"
+                  @click="edit('колонка', '/api/boards/' + store.active.id + '/columns')"
+                >
+                  ＋ Колонка
+                </button>
+              </div>
+            </div>
           </div>
-        </div></template
-      >
+        </header>
+        <div
+          class="board-content"
+          :class="{ 'workspace-content': view !== 'board' }"
+          :tabindex="view === 'board' ? undefined : 0"
+          :role="view === 'board' ? undefined : 'region'"
+          :aria-label="view === 'board' ? undefined : 'Содержимое доски'"
+        >
+          <BoardViews
+            v-if="view !== 'board'"
+            :key="store.active.id"
+            :view="view"
+            :columns="filteredColumns"
+            :members="filterMembers"
+            :filtered="filtersActive"
+            :can-complete="store.can('cards.edit')"
+            :busy="busy"
+            @open="openCard"
+            @complete="completeCard"
+          />
+          <div
+            v-else-if="filtersActive && !filteredColumns.some(({ cards }) => cards.length)"
+            class="empty"
+          >
+            <h2>Карточки не найдены</h2>
+          </div>
+          <div v-else class="lanes" role="region" aria-label="Колонки доски" tabindex="0">
+            <section
+              v-for="(col, i) in store.active.columns"
+              :key="col.id"
+              class="lane"
+              :class="'lane-' + (i % 3)"
+              @dragover="allowDrop($event)"
+              @drop.prevent="drop(col, null)"
+            >
+              <div class="lane-head">
+                <span class="dot" />
+                <h2 :title="col.title">{{ col.title }}</h2>
+                <small
+                  v-if="col.wip_limit"
+                  class="wip-count"
+                  :class="{ 'wip-exceeded': col.cards.length > col.wip_limit }"
+                >
+                  <span>{{ col.cards.length }} из {{ col.wip_limit }}</span>
+                  <span v-if="col.cards.length > col.wip_limit"> · Лимит превышен</span>
+                </small>
+                <small v-else>{{ col.cards.length }}</small>
+                <details
+                  v-if="store.can('columns.edit') || store.can('columns.delete')"
+                  @keydown.esc="closeDetails"
+                >
+                  <summary :aria-label="'Действия с колонкой ' + col.title">•••</summary>
+                  <div class="menu" @click="closeActionMenu">
+                    <button
+                      v-if="store.can('columns.edit')"
+                      @click="edit('колонка', '/api/boards/' + store.active.id + '/columns', col)"
+                    >
+                      Настройки колонки</button
+                    ><button
+                      v-if="store.can('columns.delete')"
+                      @click="
+                        edit('колонка', '/api/boards/' + store.active.id + '/columns', col, true)
+                      "
+                    >
+                      Удалить колонку
+                    </button>
+                  </div>
+                </details>
+              </div>
+              <div
+                class="lane-cards"
+                role="region"
+                :aria-label="'Карточки: ' + col.title"
+                tabindex="0"
+              >
+                <article
+                  v-for="card in filteredColumns[i]?.cards"
+                  :key="card.id"
+                  :draggable="!busy && store.can('cards.move')"
+                  :class="{ target: hover === String(card.id) }"
+                  @dragstart="beginDrag($event, card.id)"
+                  @dragend="endDrag"
+                  @dragover.stop="allowDrop($event, card.id)"
+                  @drop.stop.prevent="drop(col, card.id)"
+                >
+                  <button class="card-body" :aria-label="card.title" @click="openCard(card)">
+                    <strong>{{ card.title }}</strong>
+                    <span v-if="card.description" class="card-description">{{
+                      card.description
+                    }}</span>
+                    <span v-if="card.labels.length" class="card-meta-labels">
+                      <span v-for="label in card.labels" :key="label.name">
+                        <i :style="{ background: label.color }" aria-hidden="true" />{{
+                          label.name
+                        }}
+                      </span>
+                    </span>
+                    <small v-if="card.completed" class="card-status">Выполнено</small>
+                    <time v-if="card.due_date" class="card-status" :datetime="card.due_date">
+                      Срок {{ card.due_date.split('-').reverse().join('.') }}
+                    </time>
+                  </button>
+                  <details
+                    v-if="store.can('cards.delete') || store.can('cards.move')"
+                    @keydown.esc="closeDetails"
+                  >
+                    <summary :aria-label="'Действия с карточкой ' + card.title">•••</summary>
+                    <div class="menu" @click="closeActionMenu">
+                      <button
+                        v-if="store.can('cards.delete')"
+                        :disabled="busy"
+                        @click="archiveCard(card)"
+                      >
+                        Архивировать карточку
+                      </button>
+                      <button
+                        v-if="store.can('cards.delete')"
+                        @click="edit('карточка', '/api/columns/' + col.id + '/cards', card, true)"
+                      >
+                        Удалить карточку
+                      </button>
+                      <template v-if="store.can('cards.move')">
+                        <button
+                          v-for="dest in store.active.columns"
+                          :key="dest.id"
+                          @click="moveCard(card.id, dest)"
+                        >
+                          В конец · {{ dest.title }}
+                        </button>
+                      </template>
+                    </div>
+                  </details>
+                </article>
+              </div>
+              <button
+                v-if="store.can('cards.create')"
+                class="add-card"
+                @click="edit('карточка', '/api/columns/' + col.id + '/cards')"
+              >
+                ＋ Добавить карточку
+              </button>
+            </section>
+            <div v-if="!store.active.columns.length" class="empty">
+              <h2>
+                {{
+                  store.can('columns.create')
+                    ? 'Добавьте первую колонку'
+                    : 'На доске пока нет колонок'
+                }}
+              </h2>
+              <p v-if="store.can('columns.create')">Каждая колонка обозначает этап работы.</p>
+            </div>
+          </div>
+        </div>
+      </template>
     </main>
     <dialog
       ref="detailDialog"
@@ -789,7 +982,7 @@ const nouns = {
         </template>
       </CardDetails>
     </dialog>
-    <dialog ref="dialog" @cancel="editor = null">
+    <dialog ref="dialog" @close="clearEditor">
       <form v-if="editor" @submit.prevent="save">
         <p class="kicker">{{ editor.kind.toUpperCase() }}</p>
         <h2>
@@ -879,19 +1072,5 @@ const nouns = {
 
 .nav[aria-current='page'] {
   background: #31574b;
-}
-
-.nav {
-  min-height: 44px;
-}
-
-@media (max-width: 750px) {
-  .workspace > aside {
-    flex-wrap: wrap;
-  }
-
-  .workspace > aside > .inbox {
-    max-width: 100%;
-  }
 }
 </style>

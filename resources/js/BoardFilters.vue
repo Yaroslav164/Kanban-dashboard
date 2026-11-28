@@ -85,8 +85,8 @@ const filters = defineModel<CardFilters>({ required: true })
 <style scoped>
 .card-filters {
   min-width: 0;
-  margin: 0 0 20px;
-  padding: 12px;
+  margin: 0;
+  padding: 7px;
   border: 1px solid #d4dbd2;
   border-radius: 10px;
 }
@@ -98,33 +98,50 @@ legend {
 
 .filters-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 6px;
 }
 
 .filters-fields label {
   min-width: 0;
   margin: 0;
+  gap: 3px;
 }
 
 .filters-fields :is(input, select),
 .filter-shortcuts button {
-  min-height: 44px;
+  min-height: 32px;
+  padding: 4px 6px;
 }
 
 .filters-fields select {
   width: 100%;
+  border: 1px solid #bcc9c0;
+  border-radius: 7px;
+  background: white;
+  color: #24392f;
 }
 
 .filter-shortcuts {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 5px;
+  margin-top: 6px;
 }
 
 .filter-shortcuts [aria-pressed='true'] {
   color: #fff;
   background: #163a32;
+}
+
+@media (max-width: 750px) {
+  .filters-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters-fields :is(input, select),
+  .filter-shortcuts button {
+    min-height: 44px;
+  }
 }
 </style>

@@ -14,7 +14,7 @@ const props = defineProps<{
   canRestore: boolean
   revision: number
 }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; opened: []; closed: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const opened = ref(false)
 const cards = ref<ArchivedCard[]>([])
@@ -32,6 +32,12 @@ function show() {
   notice.value = ''
   dialog.value?.showModal()
   opened.value = true
+  emit('opened')
+}
+
+function closeArchive() {
+  opened.value = false
+  emit('closed')
 }
 
 watch(
@@ -93,49 +99,53 @@ function restoreDestination(card: ArchivedCard) {
 
 <template>
   <button class="secondary" @click="show">Архив</button>
-  <dialog ref="dialog" class="board-archive" aria-label="Архив карточек" @close="opened = false">
-    <div class="archive-header">
-      <h2>Архив карточек</h2>
-      <button type="button" class="secondary" aria-label="Закрыть архив" @click="dialog?.close()">
-        ×
-      </button>
-    </div>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
-    <p v-if="loadError" class="error" role="alert">
-      {{ loadError }} <button type="button" class="secondary" @click="retry++">Повторить</button>
-    </p>
-    <p v-if="loading" role="status">Загрузка архива…</p>
-    <ul v-if="cards.length" class="archive-list" :aria-busy="loading">
-      <li v-for="card in cards" :key="card.id">
-        <div>
-          <strong>{{ card.title }}</strong><small>{{ card.column_title }}</small>
-        </div>
-        <template v-if="canRestore">
-          <label v-if="!activeColumns.has(card.column_id) && columns.length">
-            Колонка для «{{ card.title }}»
-            <select v-model="destinations[card.id]">
-              <option value="">Выберите колонку</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">
-                {{ column.title }}
-              </option>
-            </select>
-          </label>
-          <p v-else-if="!columns.length">Добавьте колонку на доску, чтобы восстановить карточку.</p>
-          <button
-            type="button"
-            class="secondary"
-            :disabled="restoring !== null || restoreDestination(card) === null"
-            :aria-label="'Восстановить ' + card.title"
-            @click="restore(card)"
-          >
-            {{ restoring === card.id ? 'Восстановление…' : 'Восстановить' }}
-          </button>
-        </template>
-      </li>
-    </ul>
-    <p v-else-if="!loading && !loadError">В архиве пока нет карточек.</p>
-  </dialog>
+  <Teleport to="body">
+    <dialog ref="dialog" class="board-archive" aria-label="Архив карточек" @close="closeArchive">
+      <div class="archive-header">
+        <h2>Архив карточек</h2>
+        <button type="button" class="secondary" aria-label="Закрыть архив" @click="dialog?.close()">
+          ×
+        </button>
+      </div>
+      <p v-if="notice" role="status">{{ notice }}</p>
+      <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
+      <p v-if="loadError" class="error" role="alert">
+        {{ loadError }} <button type="button" class="secondary" @click="retry++">Повторить</button>
+      </p>
+      <p v-if="loading" role="status">Загрузка архива…</p>
+      <ul v-if="cards.length" class="archive-list" :aria-busy="loading">
+        <li v-for="card in cards" :key="card.id">
+          <div>
+            <strong>{{ card.title }}</strong><small>{{ card.column_title }}</small>
+          </div>
+          <template v-if="canRestore">
+            <label v-if="!activeColumns.has(card.column_id) && columns.length">
+              Колонка для «{{ card.title }}»
+              <select v-model="destinations[card.id]">
+                <option value="">Выберите колонку</option>
+                <option v-for="column in columns" :key="column.id" :value="column.id">
+                  {{ column.title }}
+                </option>
+              </select>
+            </label>
+            <p v-else-if="!columns.length">
+              Добавьте колонку на доску, чтобы восстановить карточку.
+            </p>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="restoring !== null || restoreDestination(card) === null"
+              :aria-label="'Восстановить ' + card.title"
+              @click="restore(card)"
+            >
+              {{ restoring === card.id ? 'Восстановление…' : 'Восстановить' }}
+            </button>
+          </template>
+        </li>
+      </ul>
+      <p v-else-if="!loading && !loadError">В архиве пока нет карточек.</p>
+    </dialog>
+  </Teleport>
 </template>
 
 <style scoped>

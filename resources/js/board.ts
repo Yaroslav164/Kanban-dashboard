@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { HttpError, request } from './api'
 import { gap } from './ordering'
 
@@ -68,9 +68,53 @@ export interface BoardMember extends User {
   role: BoardRole
 }
 
+interface CardMove {
+  boardId: number
+  cardId: number
+  columnId: number
+  before: number | null
+}
+
+function placeCard(board: Board, move: CardMove, saved?: Card): Board {
+  const source = board.columns.find(({ cards }) => cards.some(({ id }) => id === move.cardId))
+  const target = board.columns.find(({ id }) => id === move.columnId)
+  const card = source?.cards.find(({ id }) => id === move.cardId)
+  if (!source || !target || !card) return board
+
+  const cards = target.cards.filter(({ id }) => id !== move.cardId)
+  const index = cards.findIndex(({ id }) => id === move.before)
+  if (move.before !== null && index === -1) return board
+  cards.splice(
+    move.before === null ? cards.length : index,
+    0,
+    saved ?? {
+      ...card,
+      column_id: target.id,
+    },
+  )
+  return {
+    ...board,
+    columns: board.columns.map((column) => {
+      if (column === target) return { ...column, cards }
+      if (column === source)
+        return { ...column, cards: column.cards.filter(({ id }) => id !== move.cardId) }
+      return column
+    }),
+  }
+}
+
 export const useBoard = defineStore('workspace', () => {
   const boards = ref<BoardSummary[]>([])
-  const active = ref<Board | null>(null)
+  const snapshot = ref<Board | null>(null)
+  const pendingMoves = shallowRef<CardMove[]>([])
+  const active = computed(() => {
+    let board = snapshot.value
+    if (!board) return null
+    for (const move of pendingMoves.value) {
+      if (move.boardId === board.id) board = placeCard(board, move)
+    }
+    return board
+  })
   const selected = ref<number | null>(null)
   const summary = computed(() => boards.value.find((board) => board.id === selected.value))
   const role = computed(() => {
@@ -98,6 +142,7 @@ export const useBoard = defineStore('workspace', () => {
   const canEdit = computed(() => can('cards.edit'))
   let version = 0
   let latestRefresh: Promise<void> | undefined
+  let lastMove: Promise<void> | undefined
   async function loadBoards() {
     const seq = ++version
     const list = await request<BoardSummary[]>('/api/boards')
@@ -106,17 +151,17 @@ export const useBoard = defineStore('workspace', () => {
     const current = selected.value
     if (!current || !list.some((b) => b.id === current)) {
       selected.value = null
-      active.value = null
+      snapshot.value = null
       return
     }
     try {
-      const snapshot = await request<Board>('/api/boards/' + current)
-      if (seq === version) active.value = snapshot
+      const board = await request<Board>('/api/boards/' + current)
+      if (seq === version) snapshot.value = board
     } catch (e) {
       if (!(e instanceof HttpError && e.status === 404)) throw e
       if (seq === version) {
         selected.value = null
-        active.value = null
+        snapshot.value = null
         await refresh()
       }
     }
@@ -127,7 +172,7 @@ export const useBoard = defineStore('workspace', () => {
   }
   async function select(id: number | null) {
     selected.value = id
-    if (active.value?.id !== id) active.value = null
+    if (snapshot.value?.id !== id) snapshot.value = null
     let pending = refresh()
     await pending
     while (selected.value === id && latestRefresh && latestRefresh !== pending) {
@@ -138,24 +183,59 @@ export const useBoard = defineStore('workspace', () => {
   function reset() {
     version++
     latestRefresh = undefined
-    active.value = null
+    pendingMoves.value = []
+    lastMove = undefined
+    snapshot.value = null
     selected.value = null
     boards.value = []
   }
-  async function move(id: number, column: Column, before: number | null) {
-    if (!can('cards.move') || before === id) return
-    const body = {
-      column_id: column.id,
-      ...gap(
-        column.cards.map((c) => c.id),
-        id,
-        before,
-      ),
-    }
+  function removeMove(intent: CardMove) {
+    pendingMoves.value = pendingMoves.value.filter((move) => move !== intent)
+  }
+  async function saveMove(intent: CardMove) {
+    if (!pendingMoves.value.includes(intent)) return
+    const { boardId, cardId, columnId, before } = intent
     try {
-      await request('/api/cards/' + id + '/move', 'POST', body)
+      const board =
+        snapshot.value?.id === boardId
+          ? snapshot.value
+          : await request<Board>('/api/boards/' + boardId)
+      if (!pendingMoves.value.includes(intent)) return
+      const target = board.columns.find(({ id }) => id === columnId)
+      if (!target || !board.columns.some(({ cards }) => cards.some(({ id }) => id === cardId))) {
+        throw new HttpError(409, 'Порядок изменился.')
+      }
+      const saved = await request<Card>('/api/cards/' + cardId + '/move', 'POST', {
+        column_id: columnId,
+        ...gap(
+          target.cards.map(({ id }) => id),
+          cardId,
+          before,
+        ),
+      })
+      if (!pendingMoves.value.includes(intent)) return
+      if (snapshot.value?.id === boardId) snapshot.value = placeCard(snapshot.value, intent, saved)
+    } catch (error) {
+      if (!pendingMoves.value.includes(intent)) return
+      removeMove(intent)
+      if (selected.value === boardId) await refresh().catch(() => {})
+      throw error
+    }
+    removeMove(intent)
+    if (selected.value === boardId) await refresh()
+  }
+  async function move(id: number, column: Column, before: number | null) {
+    const board = active.value
+    if (!board || !can('cards.move') || before === id) return
+    const intent = { boardId: board.id, cardId: id, columnId: column.id, before }
+    if (placeCard(board, intent) === board) return
+    pendingMoves.value = [...pendingMoves.value, intent]
+    const work = lastMove ? lastMove.catch(() => {}).then(() => saveMove(intent)) : saveMove(intent)
+    lastMove = work
+    try {
+      await work
     } finally {
-      await refresh()
+      if (lastMove === work) lastMove = undefined
     }
   }
   return { active, boards, selected, role, can, canEdit, refresh, select, reset, move }
