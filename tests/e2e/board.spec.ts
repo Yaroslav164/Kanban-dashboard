@@ -78,8 +78,16 @@ test('лимит колонки предупреждает о превышени
   await expect(settings).toBeHidden()
   await createItem(page, '＋ Добавить карточку', 'Первая задача')
   await createItem(page, '＋ Добавить карточку', 'Вторая задача')
-  await expect(page.locator('.wip-count')).toContainText('2 из 1')
-  await expect(page.getByText('Лимит превышен')).toBeVisible()
+  const warning = page.getByLabel('Лимит превышен. Карточек — 2, лимит — 1', { exact: true })
+  await expect(warning).toContainText('2/1')
+  const explanation = page.getByText('Лимит превышен. В колонке — 2, допустимо — 1.', {
+    exact: true,
+  })
+  await expect(explanation).toBeHidden()
+  await warning.click()
+  await expect(explanation).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(explanation).toBeHidden()
   await page.getByLabel('Действия с карточкой Вторая задача').click()
   await page.getByRole('button', { name: 'Архивировать карточку', exact: true }).click()
   await expect(page.locator('.wip-count')).toHaveText('1 из 1')
@@ -89,7 +97,7 @@ test('лимит колонки предупреждает о превышени
   await expect(archive.getByText('Карточка восстановлена.', { exact: true })).toBeVisible()
   await archive.getByRole('button', { name: 'Закрыть архив' }).click()
   await expect(page.getByRole('button', { name: 'Вторая задача', exact: true })).toBeVisible()
-  await expect(page.locator('.wip-count')).toContainText('2 из 1')
+  await expect(warning).toContainText('2/1')
 })
 
 test('находит карточки по описанию в разных видах и открывает назначенную из моих задач', async ({
@@ -168,9 +176,29 @@ test('быстрые переносы до ответа сервера, push в�
   try {
     const firstCard = source.locator('article').filter({ hasText: firstTitle })
     const secondCard = source.locator('article').filter({ hasText: secondTitle })
-    await firstCard.dragTo(dest.getByRole('button', { name: 'Добавить карточку' }))
+    const firstBounds = (await firstCard.boundingBox())!
+    const emptyBounds = (await dest.locator('.lane-cards').boundingBox())!
+    await page.mouse.move(firstBounds.x + 15, firstBounds.y + 15)
+    await page.mouse.down()
+    await page.mouse.move(emptyBounds.x + 15, emptyBounds.y + 30, { steps: 10 })
+    await page.mouse.move(emptyBounds.x + 20, emptyBounds.y + 30)
+    await expect(dest.locator('.drop-line')).toBeVisible()
+    await page.mouse.up()
     await expect(dest.locator('article strong')).toHaveText(firstTitle)
-    await secondCard.dragTo(dest.locator('article'))
+    await expect(page.getByText('Сохранение…', { exact: true })).toBeVisible()
+
+    const secondBounds = (await secondCard.boundingBox())!
+    const targetBounds = (await dest.locator('article').boundingBox())!
+    await page.mouse.move(secondBounds.x + 15, secondBounds.y + 15)
+    await page.mouse.down()
+    await page.mouse.move(targetBounds.x + 15, targetBounds.y + targetBounds.height - 8, {
+      steps: 10,
+    })
+    await page.mouse.move(targetBounds.x + 20, targetBounds.y + targetBounds.height - 8)
+    await expect(dest.locator('article + .drop-line')).toBeVisible()
+    await page.mouse.move(targetBounds.x + 20, targetBounds.y + 8)
+    await expect(dest.locator('article.drop-before')).toBeVisible()
+    await page.mouse.up()
     await expect(dest.locator('article strong')).toHaveText(finalOrder)
     await expect(source.locator('article')).toHaveCount(0)
     await expect(sourceInSecondTab.locator('article strong')).toHaveText(originalOrder)
@@ -180,6 +208,7 @@ test('быстрые переносы до ответа сервера, push в�
   await expect(
     second.getByRole('region', { name: 'Карточки: Готово' }).locator('article strong'),
   ).toHaveText(finalOrder)
+  await expect(page.getByText('Сохранение…', { exact: true })).toBeHidden()
   await page.reload()
   await expect(dest.locator('article strong')).toHaveText(finalOrder)
 })

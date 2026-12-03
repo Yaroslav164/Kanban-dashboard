@@ -465,6 +465,12 @@ textarea {
 .board-controls {
   justify-content: flex-end;
 }
+.board-management {
+  display: contents;
+}
+.board-section-label {
+  display: none;
+}
 .board-toolbar :is(.primary, .secondary, .team-button):not(dialog *) {
   min-height: 32px;
   padding: 5px 8px;
@@ -476,9 +482,20 @@ textarea {
   border-color: #8da397;
 }
 .filter-indicator {
-  color: #245743;
-  font-size: 0.72em;
-  margin-inline-start: 4px;
+  display: inline-grid;
+  min-width: 1.4em;
+  min-height: 1.4em;
+  place-items: center;
+  padding: 0 0.25em;
+  border-radius: 999px;
+  background: #dcebe0;
+  color: #184635;
+  font-size: 0.8em;
+  font-weight: 700;
+  margin-inline-start: 3px;
+}
+.board-filter-empty button {
+  margin-top: 8px;
 }
 .board-filter-panel {
   position: absolute;
@@ -588,6 +605,7 @@ textarea {
   padding: 6px;
 }
 .lane-head {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   gap: 6px;
@@ -631,6 +649,31 @@ textarea {
 .lane-head .menu {
   max-height: 40dvh;
   overflow-y: auto;
+}
+.lane-head .wip-warning {
+  position: static;
+  flex: none;
+}
+.wip-count {
+  white-space: nowrap;
+}
+.wip-warning .wip-count {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font-size: 0.8rem;
+}
+.wip-exceeded > span {
+  color: #942d16;
+  background: #ffede7;
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.lane-head .wip-explanation {
+  max-width: 100%;
+  margin: 0;
+  padding: 8px;
+  font-size: 0.82rem;
 }
 details {
   position: relative;
@@ -691,8 +734,31 @@ article {
   margin-top: 3px;
   box-shadow: none;
 }
-article.target {
-  border-top: 3px solid #42885c;
+.board-saving {
+  color: #526457;
+  font-size: 0.75rem;
+}
+.lane-cards article.drop-before {
+  position: relative;
+}
+.drop-before::before,
+.drop-line {
+  background: #32784e;
+  border-radius: 2px;
+  height: 3px;
+  pointer-events: none;
+}
+.drop-before::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0 auto;
+}
+.drop-line {
+  margin-top: -3px;
+}
+.drop-line-offscreen {
+  flex: 0 0 3px;
+  margin-inline: 3px;
 }
 .card-body {
   flex: 1;
@@ -700,6 +766,98 @@ article.target {
   padding: 0;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+.lane-cards article:has(> .board-card-assignees) {
+  flex-wrap: wrap;
+}
+.board-card-assignees {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  min-width: 0;
+  color: #345a4c;
+  font-size: 0.8rem;
+}
+.board-card-person {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+.board-card-person-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-card-initials {
+  display: inline-grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4ede3;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+.board-card-assignees-more {
+  flex: none;
+  min-width: 28px;
+  min-height: 24px;
+  border-radius: 5px;
+  background: #ebf1e9;
+  padding: 2px 6px;
+  text-align: center;
+}
+.card-menu-divider {
+  margin: 3px 4px;
+  border: 0;
+  border-top: 1px solid #d4dbd2;
+}
+.card-quick-dialog-head,
+.card-move-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-quick-dialog-head button {
+  min-width: 44px;
+  min-height: 44px;
+  text-align: center;
+}
+.card-quick-dialog > p {
+  margin: 3px 0 10px;
+  color: #485e50;
+  overflow-wrap: anywhere;
+}
+.card-quick-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-quick-list .board-card-person {
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.card-move-option {
+  width: 100%;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.card-move-option small {
+  flex: none;
+  text-align: right;
+}
+@media (pointer: coarse) {
+  .board-card-assignees-more {
+    min-width: 44px;
+    min-height: 34px;
+  }
 }
 .card-description {
   display: block;
@@ -1041,6 +1199,9 @@ dialog .actions {
     gap: 6px;
   }
   .board-toolbar > .board-settings-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     flex: 0 0 auto;
     min-height: 44px;
     padding: 4px 8px;
@@ -1049,6 +1210,13 @@ dialog .actions {
     background: #fff;
     font-size: 0.83rem;
     font-weight: 650;
+  }
+  .board-settings-chevron {
+    width: 0.44em;
+    height: 0.44em;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: translateY(-0.15em) rotate(45deg);
   }
   .board-settings {
     display: none;
@@ -1070,12 +1238,24 @@ dialog .actions {
     display: block;
   }
   .board-controls,
+  .board-management,
   .board-actions,
   .board-views {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-content: stretch;
     gap: 3px;
+  }
+  .board-controls {
+    gap: 8px;
+  }
+  .board-section-label {
+    display: block;
+    margin: 0;
+    padding: 4px 8px;
+    color: #526457;
+    font-size: 0.75rem;
+    font-weight: 650;
   }
   .board-toolbar :is(.primary, .secondary, .team-button):not(dialog *),
   .board-settings :is(.board-views button, summary, .menu button) {

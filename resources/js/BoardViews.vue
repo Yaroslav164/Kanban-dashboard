@@ -7,7 +7,6 @@ const props = defineProps<{
   view: 'list' | 'tasks' | 'calendar'
   columns: Column[]
   members: BoardMember[]
-  filtered: boolean
   canComplete: boolean
   busy: boolean
 }>()
@@ -66,8 +65,7 @@ function toggle(card: Card, event: Event) {
 </script>
 
 <template>
-  <div v-if="filtered && !rows.length" class="empty"><h2>Карточки не найдены</h2></div>
-  <section v-else-if="view === 'calendar'" class="calendar" aria-label="Календарь карточек">
+  <section v-if="view === 'calendar'" class="calendar" aria-label="Календарь карточек">
     <div class="calendar-head">
       <h2 aria-live="polite">{{ monthName }}</h2>
       <div class="actions">

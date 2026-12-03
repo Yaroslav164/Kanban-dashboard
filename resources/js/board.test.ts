@@ -148,6 +148,7 @@ describe('workspace store', () => {
 
     const first = store.move(card.id, initial.columns[1], neighbor.id)
     const second = store.move(another.id, initial.columns[1], card.id)
+    expect(store.isSavingMoves).toBe(true)
     expect(store.active?.columns[0].cards).toEqual([])
     expect(store.active?.columns[1].cards.map(({ id }) => id)).toEqual([9, 7, 8])
     expect(api.mock.calls.filter(([, method]) => method === 'POST')).toHaveLength(1)
@@ -162,9 +163,11 @@ describe('workspace store', () => {
       }),
     )
     expect(store.active?.columns[1].cards.map(({ id }) => id)).toEqual([9, 7, 8])
+    expect(store.isSavingMoves).toBe(true)
     secondPost.resolve(secondCard)
     await second
     expect(store.active).toEqual(final)
+    expect(store.isSavingMoves).toBe(false)
   })
   it('recalculates the next move after a conflict and keeps saving the queue', async () => {
     const firstPost = deferred<Card>()

@@ -116,6 +116,9 @@ export const useBoard = defineStore('workspace', () => {
     return board
   })
   const selected = ref<number | null>(null)
+  const isSavingMoves = computed(() =>
+    pendingMoves.value.some(({ boardId }) => boardId === selected.value),
+  )
   const summary = computed(() => boards.value.find((board) => board.id === selected.value))
   const role = computed(() => {
     const board = active.value
@@ -238,5 +241,17 @@ export const useBoard = defineStore('workspace', () => {
       if (lastMove === work) lastMove = undefined
     }
   }
-  return { active, boards, selected, role, can, canEdit, refresh, select, reset, move }
+  return {
+    active,
+    boards,
+    selected,
+    role,
+    can,
+    canEdit,
+    refresh,
+    select,
+    reset,
+    move,
+    isSavingMoves,
+  }
 })

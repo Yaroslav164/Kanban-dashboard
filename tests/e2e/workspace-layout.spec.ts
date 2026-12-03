@@ -109,6 +109,19 @@ test('длинные списки досок и карточек прокруч�
   await lastCard.click()
   await expect(page.getByRole('dialog', { name: 'Задача 1.28' })).toBeVisible()
   expect(await documentScroll(page)).toEqual({ height: 0, width: 0, y: 0 })
+
+  await page.keyboard.press('Escape')
+  const filters = page.getByRole('button', { name: 'Фильтры', exact: true })
+  await page.getByRole('button', { name: 'Список', exact: true }).click()
+  await filters.click()
+  await page.getByRole('searchbox', { name: 'Поиск карточек' }).fill('Нет совпадений')
+  await expect(filters).toHaveText(/Фильтры\s+1/)
+  await expect(filters).toHaveAccessibleDescription('Активных фильтров: 1')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await expect(filters).toHaveText('Фильтры')
+  await expect(filters).toBeFocused()
 })
 
 test('на телефоне навигация и настройки сворачиваются, а колонки и представления остаются доступны', async ({
@@ -117,13 +130,15 @@ test('на телефоне навигация и настройки свора�
   await page.setViewportSize({ width: 390, height: 640 })
   await openWorkspace(page)
   const navigation = page.getByRole('button', { name: 'Навигация', exact: true })
-  const settings = page.getByRole('button', { name: 'Настройки доски', exact: true })
+  const settings = page.getByRole('button', { name: /Меню доски, текущий вид/ })
   const views = page.getByRole('group', { name: 'Представление доски', exact: true })
+  const management = page.getByRole('group', { name: 'Управление доской', exact: true })
   const list = views.getByRole('button', { name: 'Список', exact: true })
   const sidebarBoard = page.locator('aside').getByRole('button', { name: board.title, exact: true })
   const team = page.getByRole('button', { name: 'Команда', exact: true })
 
   await expect(sidebarBoard).toBeHidden()
+  await expect(settings).toHaveText(/Доска/)
   await expect(list).toBeHidden()
   await expect(team).toBeHidden()
   await navigation.click()
@@ -148,8 +163,10 @@ test('на телефоне навигация и настройки свора�
 
   await settings.click()
   await expect(settings).toHaveAttribute('aria-expanded', 'true')
+  await expect(management.getByRole('button', { name: 'Команда', exact: true })).toBeVisible()
   await list.click()
   await expect(settings).toHaveAttribute('aria-expanded', 'false')
+  await expect(settings).toHaveText(/Список/)
   await expect(page.getByRole('table')).toBeVisible()
   expect(
     await scrollPosition(page.getByRole('button', { name: 'Задача 1.1', exact: true }), 240),
@@ -168,6 +185,7 @@ test('на телефоне навигация и настройки свора�
   await settings.click()
   await page.getByRole('button', { name: 'Фильтры' }).click()
   await page.getByRole('searchbox', { name: 'Поиск карточек' }).fill('Задача 1.28')
+  await expect(settings).toHaveText(/Доска.*1/s)
   await expect(page.getByRole('button', { name: 'Задача 1.28', exact: true })).toBeAttached()
   await expect(firstCard).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -190,6 +208,23 @@ test('на телефоне навигация и настройки свора�
   expect(await documentScroll(page)).toEqual({ height: 0, width: 0, y: 0 })
 })
 
+test('календарь сохраняет выбранный месяц после сброса фильтров без совпадений', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openWorkspace(page)
+  await page.getByRole('button', { name: 'Календарь', exact: true }).click()
+  const calendar = page.getByRole('region', { name: 'Календарь карточек' })
+  await calendar.getByRole('button', { name: 'Следующий месяц' }).click()
+  const month = await calendar.getByRole('heading', { level: 2 }).textContent()
+  const filters = page.getByRole('button', { name: 'Фильтры' })
+  await filters.click()
+  await page.getByRole('searchbox', { name: 'Поиск карточек' }).fill('Без совпадений')
+  await expect(calendar).toBeHidden()
+  await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click()
+  await expect(calendar.getByRole('heading', { level: 2 })).toHaveText(month)
+})
+
 test('на низком экране сообщение об ошибке не перекрывает нижние поля фильтра', async ({
   page,
 }) => {
@@ -201,7 +236,8 @@ test('на низком экране сообщение об ошибке не �
   await page.getByLabel('Действия с карточкой Задача 1.1', { exact: true }).click()
   await page.getByRole('button', { name: 'Архивировать карточку', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Архив временно недоступен')
-  await page.getByRole('button', { name: 'Настройки доски', exact: true }).click()
+  const settings = page.getByRole('button', { name: /Меню доски, текущий вид/ })
+  await settings.click()
   await page.getByRole('button', { name: 'Фильтры' }).click()
   const settingsPanel = await page.locator('#board-settings').boundingBox()
   expect(settingsPanel!.y + settingsPanel!.height).toBeLessThanOrEqual(568)
@@ -209,6 +245,12 @@ test('на низком экране сообщение об ошибке не �
   await status.click({ timeout: 5000 })
   await expect(status).toBeInViewport()
   await status.selectOption('complete')
+  await page.getByRole('searchbox', { name: 'Поиск карточек' }).fill('Без совпадений')
+  await expect(settings).toHaveText(/Доска.*2/s)
   await expect(page.getByRole('heading', { name: 'Карточки не найдены' })).toBeVisible()
+  await settings.click()
+  await page.getByRole('button', { name: 'Сбросить фильтры', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Задача 1.1', exact: true })).toBeVisible()
+  await expect(settings).not.toHaveText(/\d/)
   expect(await documentScroll(page)).toEqual({ height: 0, width: 0, y: 0 })
 })
