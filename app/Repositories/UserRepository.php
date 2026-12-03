@@ -21,6 +21,13 @@ class UserRepository
         return User::query()->where('github_id', $id)->first();
     }
 
+    public function rename(User $user, string $name): User
+    {
+        $user->update(['name' => $name]);
+
+        return $user->refresh();
+    }
+
     public function link(int $userId, string $githubId): User
     {
         $user = User::query()->lockForUpdate()->findOrFail($userId);

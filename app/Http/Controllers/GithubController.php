@@ -37,7 +37,9 @@ class GithubController
             || ($flow['intent'] === 'link' && $flow['user'] !== $request->user()?->id)) {
             $session->forget('state');
 
-            return redirect('/login?oauth=invalid_state');
+            return redirect($request->user() && $flow && $flow['intent'] === 'link'
+                ? '/settings/account?oauth=invalid_state'
+                : '/login?oauth=invalid_state');
         }
 
         $link = $flow['intent'] === 'link';
@@ -51,7 +53,7 @@ class GithubController
             $profile = Socialite::driver('github')->user();
             $user = $accounts->resolve($profile, $link ? $flow['user'] : null);
         } catch (InvalidStateException) {
-            return redirect('/login?oauth=invalid_state');
+            return redirect($onError.'invalid_state');
         } catch (DomainException $error) {
             return redirect($onError.$error->getMessage());
         } catch (GuzzleException|HttpClientException) {
@@ -62,6 +64,6 @@ class GithubController
             $session->regenerate();
         }
 
-        return redirect('/boards');
+        return redirect($link ? '/settings/account?oauth=linked' : '/boards');
     }
 }

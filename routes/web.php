@@ -10,6 +10,7 @@ Route::prefix('api/auth')->controller(SessionController::class)->group(function 
     Route::post('login', 'login');
     Route::post('logout', 'logout')->middleware('auth:sanctum');
     Route::get('me', 'me')->middleware('auth:sanctum');
+    Route::patch('me', 'updateProfile')->middleware('auth:sanctum');
 });
 Route::get('/auth/github/redirect', [GithubController::class, 'start']);
 Route::get('/auth/github/callback', [GithubController::class, 'finish']);

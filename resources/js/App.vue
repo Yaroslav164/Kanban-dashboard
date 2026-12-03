@@ -10,6 +10,7 @@ import {
   type BoardMember,
 } from './board'
 import BoardArchive from './BoardArchive.vue'
+import AccountSettings from './AccountSettings.vue'
 import BoardFilters from './BoardFilters.vue'
 import BoardTeam from './BoardTeam.vue'
 import BoardViews from './BoardViews.vue'
@@ -217,11 +218,14 @@ const visible = computed(() =>
 )
 let disconnect: (() => void) | undefined
 let navigationVersion = 0
+const accountOpen = ref(false)
+const accountNotice = ref('')
+const accountLinked = ref(false)
+const continueGithubLink = ref(false)
 const oauthErrors: Record<string, string> = {
   invalid_state: 'Срок запроса истёк. Войдите снова.',
   denied: 'Вход через GitHub отменён.',
   email_unverified: 'Подтвердите основной email в GitHub.',
-  account_exists: 'Войдите по паролю и привяжите GitHub в меню профиля.',
   identity_in_use: 'Этот аккаунт GitHub уже привязан.',
   provider_unavailable: 'GitHub временно недоступен.',
 }
@@ -285,6 +289,11 @@ function closeDetails(event: KeyboardEvent) {
   menu.querySelector('summary')?.focus()
 }
 function toggleRegister() {
+  if (continueGithubLink.value) {
+    continueGithubLink.value = false
+    history.replaceState(null, '', '/login')
+    return
+  }
   register.value = !register.value
   message.value = ''
 }
@@ -336,10 +345,20 @@ function syncAccess() {
 }
 onMounted(async () => {
   const oauth = new URLSearchParams(location.search).get('oauth')
-  if (oauth) message.value = oauthErrors[oauth] || 'Не удалось войти через GitHub.'
+  const accountRoute = location.pathname === '/settings/account'
+  continueGithubLink.value = oauth === 'account_exists' && !accountRoute
+  if (oauth && !accountRoute && !continueGithubLink.value)
+    message.value = oauthErrors[oauth] || 'Не удалось войти через GitHub.'
   try {
     await request('/sanctum/csrf-cookie')
     await session(await request<User>('/api/auth/me'))
+    if (accountRoute) {
+      accountLinked.value = oauth === 'linked'
+      accountNotice.value = accountLinked.value
+        ? 'GitHub подключён. Теперь через него можно войти в этот аккаунт.'
+        : oauthErrors[oauth ?? ''] || ''
+      accountOpen.value = true
+    }
   } catch (e) {
     if (!(e instanceof HttpError && e.status === 401)) report(e)
   } finally {
@@ -360,9 +379,23 @@ async function authenticate() {
       : await request<User>('/api/auth/login', 'POST', fields)
     password.value = ''
     confirm.value = ''
+    if (continueGithubLink.value) {
+      window.location.assign('/auth/github/redirect?intent=link')
+      return
+    }
     history.replaceState(null, '', '/boards')
     await session(u)
   })
+}
+function closeAccount() {
+  accountOpen.value = false
+  accountNotice.value = ''
+  accountLinked.value = false
+  if (location.pathname === '/settings/account') history.replaceState(null, '', '/boards')
+}
+function updateAccount(updated: User) {
+  user.value = updated
+  if (store.active) syncAccess()
 }
 async function logout() {
   await run(async () => {
@@ -372,6 +405,8 @@ async function logout() {
     disconnect?.()
     store.reset()
     myTasks.value = false
+    register.value = false
+    continueGithubLink.value = false
     user.value = null
     history.replaceState(null, '', '/login')
   })
@@ -611,7 +646,11 @@ const nouns = {
     <section class="login-panel">
       <form @submit.prevent="authenticate">
         <p class="kicker">ЛИЧНОЕ ПРОСТРАНСТВО</p>
-        <h1>{{ register ? 'Регистрация' : 'Вход' }}</h1>
+        <h1>{{ continueGithubLink ? 'Подключить GitHub' : register ? 'Регистрация' : 'Вход' }}</h1>
+        <p v-if="continueGithubLink">
+          На этот email уже зарегистрирован аккаунт. Введите его email и пароль, чтобы подключить
+          GitHub и сохранить доступ к доскам.
+        </p>
         <label v-if="register"
           >Имя<input v-model="name" autocomplete="name" required maxlength="255"
         /></label>
@@ -634,13 +673,19 @@ const nouns = {
         /></label>
         <p v-if="message" role="alert" class="error">{{ message }}</p>
         <button class="primary" :disabled="busy">
-          {{ register ? 'Создать аккаунт' : 'Войти' }}</button><a
-          class="secondary"
-          href="/auth/github/redirect"
-          >Войти через GitHub ↗</a
+          {{
+            continueGithubLink ? 'Войти и привязать GitHub' : register ? 'Создать аккаунт' : 'Войти'
+          }}</button><a v-if="!continueGithubLink" class="secondary" href="/auth/github/redirect"
+          >{{ register ? 'Зарегистрироваться через GitHub' : 'Войти через GitHub' }} ↗</a
         >
         <button type="button" class="text" @click="toggleRegister">
-          {{ register ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт' }}
+          {{
+            continueGithubLink
+              ? 'Вернуться ко входу'
+              : register
+                ? 'Уже есть аккаунт? Войти'
+                : 'Создать аккаунт'
+          }}
         </button>
       </form>
     </section>
@@ -693,8 +738,8 @@ const nouns = {
           <summary>
             <b>{{ user.name.slice(0, 1).toUpperCase() }}</b> {{ user.name }}
           </summary>
-          <a href="/auth/github/redirect?intent=link">Привязать GitHub</a
-          ><button @click="logout">Выйти</button>
+          <button @click="accountOpen = true">Настройки аккаунта</button>
+          <button @click="logout">Выйти</button>
         </details>
       </nav>
     </aside>
@@ -1113,6 +1158,13 @@ const nouns = {
         </div>
       </template>
     </main>
+    <AccountSettings
+      v-if="accountOpen"
+      :notice="accountNotice"
+      :linked="accountLinked"
+      @close="closeAccount"
+      @saved="updateAccount"
+    />
     <dialog
       ref="quickDialog"
       class="card-quick-dialog"

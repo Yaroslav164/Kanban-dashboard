@@ -72,6 +72,8 @@ test('HTTP-ответы CRUD, ошибок и сессии соответств�
     password_confirmation: password,
   })
   const currentUser = await check('GET', '/api/auth/me', 200)
+  await check('PATCH', '/api/auth/me', 200, { name: 'Updated profile' })
+  await check('PATCH', '/api/auth/me', 422, { name: '' })
   vars.board = (await check('POST', boards, 201, { title: 'QA' })).id
   await check('GET', members, 200)
   await check('POST', members, 201, { email: memberEmail, role: 'editor' })

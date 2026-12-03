@@ -28,7 +28,9 @@ use OpenApi\Annotations as OA;
  *         format="email",
  *         maxLength=255
  *     ),
- *     required={"id", "name", "email"}
+ *     @OA\Property(property="github_linked", type="boolean"),
+ *     @OA\Property(property="has_password", type="boolean"),
+ *     required={"id", "name", "email", "github_linked", "has_password"}
  * )
  *
  * @OA\Schema(

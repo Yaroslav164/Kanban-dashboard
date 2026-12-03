@@ -908,6 +908,22 @@ dialog .actions {
   overflow: hidden;
   padding: 0;
 }
+.account-settings-form,
+.account-login-methods {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.account-login-methods {
+  border-top: 1px solid #d5ded3;
+  padding-top: 14px;
+}
+.account-login-methods :is(h3, p) {
+  margin: 0;
+}
+.account-login-methods a {
+  justify-self: start;
+}
 .card-dialog[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);

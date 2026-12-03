@@ -189,6 +189,44 @@ use OpenApi\Annotations as OA;
  *     )
  * )
  *
+ * @OA\Patch(
+ *     path="/api/auth/me",
+ *     operationId="updateAuthProfile",
+ *     tags={"Auth"},
+ *     summary="Update the current user's display name",
+ *
+ *     @OA\Parameter(ref="#/components/parameters/CsrfToken"),
+ *
+ *     @OA\RequestBody(
+ *         required=true,
+ *
+ *         @OA\JsonContent(
+ *             type="object",
+ *             required={"name"},
+ *             additionalProperties=false,
+ *
+ *             @OA\Property(property="name", type="string", minLength=1, maxLength=255)
+ *         )
+ *     ),
+ *
+ *     @OA\Response(
+ *         response="200",
+ *         description="Updated profile",
+ *
+ *         @OA\JsonContent(
+ *             type="object",
+ *             required={"data"},
+ *             additionalProperties=false,
+ *
+ *             @OA\Property(property="data", ref="#/components/schemas/User")
+ *         )
+ *     ),
+ *
+ *     @OA\Response(response="401", ref="#/components/responses/Error401"),
+ *     @OA\Response(response="419", ref="#/components/responses/Error419"),
+ *     @OA\Response(response="422", ref="#/components/responses/Error422")
+ * )
+ *
  * @OA\Get(
  *     path="/auth/github/redirect",
  *     operationId="startGithubOAuth",
@@ -273,7 +311,7 @@ use OpenApi\Annotations as OA;
  *
  *     @OA\Response(
  *         response="302",
- *         description="Successful login or link redirects to /boards. Errors redirect to /login?oauth={error} for sign-in, /settings/account?oauth={error} for a verified link attempt. If state cannot be validated use /login?oauth=invalid_state.",
+ *         description="Successful login redirects to /boards. Successful linking redirects to /settings/account?oauth=linked. Sign-in errors redirect to /login?oauth={error}. Link errors for an authenticated session redirect to /settings/account?oauth={error}.",
  *
  *         @OA\Header(
  *             header="Location",

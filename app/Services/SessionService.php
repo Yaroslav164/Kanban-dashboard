@@ -46,4 +46,9 @@ class SessionService
 
         return Auth::guard('web')->user();
     }
+
+    public function rename(User $user, string $name): User
+    {
+        return $this->work->run(fn (UnitOfWork $tx) => $tx->commit($this->users->rename($user, $name)));
+    }
 }

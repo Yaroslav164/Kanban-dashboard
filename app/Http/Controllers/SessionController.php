@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\SessionService;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class SessionController
         $user = $this->sessions->register($input);
         $request->session()->regenerate();
 
-        return response()->json(['data' => $user], 201);
+        return response()->json(['data' => $this->profile($user)], 201);
     }
 
     public function login(Request $request)
@@ -35,7 +36,7 @@ class SessionController
         $user = $this->sessions->login($input);
         $request->session()->regenerate();
 
-        return response()->json(['data' => $user]);
+        return response()->json(['data' => $this->profile($user)]);
     }
 
     public function logout(Request $request)
@@ -49,7 +50,23 @@ class SessionController
 
     public function me(Request $request)
     {
-        return response()->json(['data' => $request->user()]);
+        return response()->json(['data' => $this->profile($request->user())]);
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $input = $this->validateInput($request, ['name' => ['required', 'string', 'max:255']]);
+        $user = $this->sessions->rename($request->user(), $input['name']);
+
+        return response()->json(['data' => $this->profile($user)]);
+    }
+
+    private function profile(User $user): array
+    {
+        return $user->toArray() + [
+            'github_linked' => $user->github_id !== null,
+            'has_password' => $user->getAuthPassword() !== null,
+        ];
     }
 
     private function validateInput(Request $request, array $rules): array

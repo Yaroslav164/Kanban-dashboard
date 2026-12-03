@@ -555,6 +555,47 @@ paths:
                 additionalProperties: false
         '401':
           $ref: '#/components/responses/Error401'
+    patch:
+      tags:
+        - Auth
+      summary: "Update the current user's display name"
+      operationId: updateAuthProfile
+      parameters:
+        -
+          $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+                  minLength: 1
+              type: object
+              additionalProperties: false
+      responses:
+        '200':
+          description: 'Updated profile'
+          content:
+            application/json:
+              schema:
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+                type: object
+                additionalProperties: false
+        '401':
+          $ref: '#/components/responses/Error401'
+        '419':
+          $ref: '#/components/responses/Error419'
+        '422':
+          $ref: '#/components/responses/Error422'
   /auth/github/redirect:
     get:
       tags:
@@ -614,7 +655,7 @@ paths:
             type: string
       responses:
         '302':
-          description: 'Successful login or link redirects to /boards. Errors redirect to /login?oauth={error} for sign-in, /settings/account?oauth={error} for a verified link attempt. If state cannot be validated use /login?oauth=invalid_state.'
+          description: 'Successful login redirects to /boards. Successful linking redirects to /settings/account?oauth=linked. Sign-in errors redirect to /login?oauth={error}. Link errors for an authenticated session redirect to /settings/account?oauth={error}.'
           headers:
             Location:
               description: 'Navigation destination.'
@@ -1939,6 +1980,8 @@ components:
         - id
         - name
         - email
+        - github_linked
+        - has_password
       properties:
         id:
           type: integer
@@ -1952,6 +1995,10 @@ components:
           type: string
           format: email
           maxLength: 255
+        github_linked:
+          type: boolean
+        has_password:
+          type: boolean
       type: object
       additionalProperties: false
     Login:
