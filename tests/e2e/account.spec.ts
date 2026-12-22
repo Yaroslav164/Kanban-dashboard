@@ -7,6 +7,8 @@ test('после совпадения email вход продолжает при
   const email = randomUUID() + '@example.test'
   const password = 'Test-pass123'
   await page.goto('/')
+  await expect(page).toHaveTitle('TaskFlow · Канбан')
+  await expect(page.getByText('TaskFlow', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Создать аккаунт' }).click()
   await expect(page.getByRole('link', { name: /Зарегистрироваться через GitHub/ })).toBeVisible()
   await page.getByLabel('Имя', { exact: true }).fill('Имя до изменения')

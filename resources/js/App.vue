@@ -638,10 +638,17 @@ const nouns = {
 <template>
   <div v-if="loading" class="waiting" role="status">Загрузка…</div>
   <main v-else-if="!user" class="login">
-    <section class="poster" aria-hidden="true">
-      <div class="wordmark"><i /> Полоса</div>
-      <div class="poster-art"><span /><span /><span /></div>
-      <span class="poster-caption">КАНБАН-ДОСКА</span>
+    <section class="poster">
+      <div class="wordmark"><i /> TaskFlow</div>
+      <div class="poster-art">
+        <p>От идеи<br /><em>до запуска.</em></p>
+        <div class="sample-tasks" aria-hidden="true">
+          <span>Собрать идеи</span>
+          <span>Подготовить макет</span>
+          <span>Запустить проект</span>
+        </div>
+      </div>
+      <span class="poster-caption">ДОСКА ДЛЯ КОМАНДНОЙ РАБОТЫ</span>
     </section>
     <section class="login-panel">
       <form @submit.prevent="authenticate">
@@ -697,7 +704,7 @@ const nouns = {
       @focusout="closeOnFocusExit($event, closeNavigation)"
       @keydown.esc="closeNavigation(true)"
     >
-      <div class="wordmark mobile-wordmark"><i /> Полоса</div>
+      <div class="wordmark mobile-wordmark"><i /> TaskFlow</div>
       <button
         ref="navigationToggle"
         type="button"
@@ -709,7 +716,7 @@ const nouns = {
         Навигация
       </button>
       <nav id="workspace-navigation" class="sidebar-panel" aria-label="Рабочее пространство">
-        <div class="wordmark sidebar-wordmark"><i /> Полоса</div>
+        <div class="wordmark sidebar-wordmark"><i /> TaskFlow</div>
         <button class="nav" @click="select(null).catch(report)">▦ &nbsp; Мои доски</button>
         <button
           class="nav"

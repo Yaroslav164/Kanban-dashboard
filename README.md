@@ -1,4 +1,4 @@
-# Полоса — канбан-доска
+# TaskFlow — канбан-доска
 
 [Открыть канбан-доску на Render](https://kanban-dashboard-ks2r.onrender.com/)
 
