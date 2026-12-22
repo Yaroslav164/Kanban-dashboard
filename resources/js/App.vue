@@ -177,6 +177,7 @@ async function openQuickAction(kind: 'assignees' | 'move', card: Card, event: Ev
   }
 }
 async function finishQuickAction() {
+  if (quickDialog.value?.open) return
   const previous = quickReturnFocus
   const moved = quickMovedCardId
   quickAction.value = undefined
@@ -184,8 +185,9 @@ async function finishQuickAction() {
   quickMovedCardId = undefined
   await nextTick()
   const target = moved === undefined ? null : document.getElementById('board-card-' + moved)
-  const focus = target ?? previous
-  focus?.focus()
+  // Native dialog close may restore focus before this event runs.
+  if (target) target.focus()
+  else if (document.activeElement === document.body) previous?.focus()
 }
 function chooseColumn(card: Card, column: Column) {
   quickMovedCardId = card.id

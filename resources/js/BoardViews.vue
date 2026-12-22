@@ -115,9 +115,8 @@ function toggle(card: Card, event: Event) {
       <tbody>
         <tr v-for="{ card, column } in rows" :key="card.id">
           <td>
-            <button class="text row-title" @click="emit('open', card)">
-              {{ card.title }} <CardPriority :value="card.priority" />
-            </button>
+            <button class="text row-title" @click="emit('open', card)">{{ card.title }}</button>
+            <CardPriority :value="card.priority" />
           </td>
           <td>{{ column.title }}</td>
           <td>
@@ -151,9 +150,8 @@ function toggle(card: Card, event: Event) {
             @change="toggle(card, $event)"
           />
           <div>
-            <button class="text row-title" @click="emit('open', card)">
-              {{ card.title }} <CardPriority :value="card.priority" />
-            </button>
+            <button class="text row-title" @click="emit('open', card)">{{ card.title }}</button>
+            <CardPriority :value="card.priority" />
             <small>{{ column.title }}</small>
             <small>Исполнители: {{ assignees(card) }}</small>
           </div>

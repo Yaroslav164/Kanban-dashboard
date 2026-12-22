@@ -71,6 +71,7 @@ test('исполнители и перенос в другую колонку д
 
   const actions = sourceCard.getByLabel('Действия с карточкой Подготовить отчёт')
   await actions.press('Enter')
+  await expect(sourceCard.getByRole('button', { name: 'Переместить…' })).toBeVisible()
   await expect(sourceCard.locator('.menu button')).toHaveText([
     'Переместить…',
     'Архивировать карточку',

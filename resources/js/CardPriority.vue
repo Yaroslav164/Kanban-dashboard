@@ -3,7 +3,7 @@ import { priorityLabels, type Priority } from './board'
 defineProps<{ value?: Priority | null }>()
 </script>
 <template>
-  <span v-if="value" class="priority" :class="value">{{ priorityLabels[value] }} ���������</span>
+  <span v-if="value" class="priority" :class="value">{{ priorityLabels[value] }} приоритет</span>
 </template>
 <style scoped>
 .priority {
