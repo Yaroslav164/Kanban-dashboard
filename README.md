@@ -81,3 +81,5 @@ git config core.hooksPath .githooks
 - [Инструкции для агентов](AGENTS.md)
 
 Render-конфигурация находится в `render.yaml`. Она описывает Docker web service, PostgreSQL 16 и health check `/up`. Перед production-развёртыванием настройте OAuth credentials и проверьте лимиты и срок хранения базы данных для выбранного плана Render.
+
+GitHub Actions запускает проверки для pull request и каждого push в `main`. Render автоматически публикует коммиты из `main` после успешного CI. Настройка задана в `render.yaml` через `autoDeployTrigger: checksPass`.

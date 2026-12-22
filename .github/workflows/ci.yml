@@ -71,10 +71,13 @@ jobs:
         run: |
           php artisan test
           ./vendor/bin/pest --coverage --min=80
-      - name: Test and build Vue
-        run: |
-          npm run test:card-coverage
-          npm run build
+      - name: Test Vue and enforce card coverage
+        env:
+          # Vitest creates an internal Vite server to transform Vue components.
+          LARAVEL_BYPASS_ENV_CHECK: "1"
+        run: npm run test:card-coverage
+      - name: Build Vue
+        run: npm run build
       - name: Generate and verify OpenAPI
         run: |
           python -m venv "$RUNNER_TEMP/contract-venv"

@@ -3,6 +3,7 @@ services:
     name: kanban-dashboard
     runtime: docker
     plan: free
+    autoDeployTrigger: checksPass
     dockerCommand: sh /app/docker/render-start.sh
     healthCheckPath: /up
     envVars:
