@@ -82,4 +82,6 @@ git config core.hooksPath .githooks
 
 Render-конфигурация находится в `render.yaml`. Она описывает Docker web service, PostgreSQL 16 и health check `/up`. Перед production-развёртыванием настройте OAuth credentials и проверьте лимиты и срок хранения базы данных для выбранного плана Render.
 
-GitHub Actions запускает проверки для pull request и каждого push в `main`. Render автоматически публикует коммиты из `main` после успешного CI. Настройка задана в `render.yaml` через `autoDeployTrigger: checksPass`.
+[GitHub Actions](https://github.com/Yaroslav164/Kanban-dashboard/actions/workflows/ci.yml) запускает проверки для pull request и каждого push в `main`. Render автоматически публикует коммиты из `main` после успешного CI. Настройка задана в `render.yaml` через `autoDeployTrigger: checksPass`.
+
+Чтобы проверить выкладку, сравните SHA коммита в успешном запуске GitHub Actions с версией Live в разделе Deploys на Render. После выкладки [проверка доступности](https://kanban-dashboard-ks2r.onrender.com/up) должна возвращать HTTP 200.
