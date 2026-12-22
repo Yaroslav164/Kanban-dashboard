@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { HttpError, request } from './api'
-import { priorityLabels, type BoardMember, type Card } from './board'
+import { priorityLabels, type BoardMember, type Card, type Column } from './board'
+import { downstream } from './dependencies'
 import CardHistory from './CardHistory.vue'
 
 const props = defineProps<{
   card: Card
+  columns?: Column[]
   boardId: number
   userId: number
   canEdit: boolean
@@ -39,6 +41,7 @@ function fields(card: Card) {
     due_date: card.due_date ?? '',
     priority: card.priority ?? null,
     completed: card.completed,
+    dependency_ids: [...(card.dependency_ids ?? [])],
     labels: card.labels.map((label) => ({ ...label })),
     assignee_ids: [...card.assignee_ids],
     checklists: card.checklists.map((list) => ({
@@ -49,6 +52,38 @@ function fields(card: Card) {
 }
 let baseline = fields(props.card)
 const draft = ref(fields(props.card))
+const allCards = computed(() => (props.columns ?? []).flatMap((column) => column.cards))
+const byId = computed(() => new Map(allCards.value.map((card) => [card.id, card])))
+const excluded = computed(() => downstream(allCards.value, props.card.id))
+const dependents = computed(() =>
+  allCards.value.filter((card) => card.dependency_ids?.includes(props.card.id)),
+)
+const pending = computed(() =>
+  draft.value.dependency_ids.filter((id) => !byId.value.get(id)?.completed),
+)
+const search = ref('')
+const candidates = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase()
+  return (props.columns ?? []).flatMap((column) =>
+    column.cards
+      .filter(
+        (card) =>
+          !excluded.value.has(card.id) &&
+          !draft.value.dependency_ids.includes(card.id) &&
+          (!draft.value.completed || card.completed) &&
+          (card.title.toLocaleLowerCase().includes(query) || String(card.id) === query),
+      )
+      .map((card) => ({ card, column: column.title })),
+  )
+})
+function addDependency(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const id = Number(select.value)
+  if (!candidates.value.some((item) => item.card.id === id)) return
+  draft.value.dependency_ids = [...draft.value.dependency_ids, id].sort((a, b) => a - b)
+  select.value = ''
+  search.value = ''
+}
 const activity = ref<Activity>({ comments: [], attachments: [] })
 const people = ref<BoardMember[]>([])
 const comment = ref('')
@@ -91,6 +126,7 @@ const sectionNames = {
   assignees: 'Участники',
   checklists: 'Чеклисты',
   attachments: 'Вложения',
+  dependencies: 'Зависимости',
 } as const
 type Section = keyof typeof sectionNames
 const sectionKeys = Object.keys(sectionNames) as Section[]
@@ -102,6 +138,7 @@ const sectionContent = computed<Record<Section, boolean>>(() => ({
   assignees: draft.value.assignee_ids.length > 0,
   checklists: draft.value.checklists.length > 0,
   attachments: activity.value.attachments.length > 0,
+  dependencies: draft.value.dependency_ids.length > 0 || dependents.value.length > 0,
 }))
 const visibleSections = computed(() =>
   preferredOrder.value.concat(
@@ -160,6 +197,7 @@ async function moveSection(index: number, offset: number, event: MouseEvent) {
 }
 
 function reset() {
+  search.value = ''
   baseline = fields(props.card)
   draft.value = fields(props.card)
 }
@@ -329,8 +367,16 @@ async function upload() {
           </label>
           <label>Описание<textarea v-model="draft.description" maxlength="10000" rows="3" /></label>
           <label class="detail-check"
-            ><input v-model="draft.completed" type="checkbox" /> Карточка выполнена</label
+            ><input
+              v-model="draft.completed"
+              :disabled="!draft.completed && pending.length > 0"
+              type="checkbox"
+            />
+            Карточка выполнена</label
           >
+          <p v-if="pending.length && !draft.completed" role="status" class="blocked-note">
+            Заблокировано. Сначала завершите задачи в разделе «Зависимости» ({{ pending.length }}).
+          </p>
         </fieldset>
         <section
           v-for="(section, sectionIndex) in visibleSections"
@@ -362,7 +408,68 @@ async function upload() {
             </div>
           </div>
 
-          <template v-if="section === 'attachments'">
+          <fieldset v-if="section === 'dependencies'" :disabled="!canEdit || busy">
+            <p>Перед завершением этой карточки нужно выполнить все выбранные задачи.</p>
+            <ul v-if="draft.dependency_ids.length" class="dependency-list">
+              <li v-for="id in draft.dependency_ids" :key="id">
+                <span
+                  >#{{ id }} · {{ byId.get(id)?.title ?? 'Задача недоступна' }}
+                  <small>{{ byId.get(id)?.completed ? 'Выполнено' : 'Не выполнено' }}</small>
+                </span>
+                <button
+                  v-if="canEdit"
+                  type="button"
+                  class="secondary"
+                  :aria-label="'Убрать зависимость ' + id"
+                  @click="
+                    draft.dependency_ids = draft.dependency_ids.filter((value) => value !== id)
+                  "
+                >
+                  Убрать
+                </button>
+              </li>
+            </ul>
+            <template v-if="canEdit">
+              <p v-if="draft.completed">
+                Снимите отметку о выполнении, чтобы добавить незавершённую задачу.
+              </p>
+              <label
+                >Поиск зависимости<input
+                  v-model="search"
+                  type="search"
+                  placeholder="Название или номер"
+                  @keydown.enter.prevent
+              /></label>
+              <label
+                >Зависит от
+                <select
+                  class="priority-input"
+                  :disabled="!candidates.length"
+                  @change="addDependency"
+                >
+                  <option value="">
+                    {{ candidates.length ? 'Выберите задачу' : 'Нет подходящих задач' }}
+                  </option>
+                  <option
+                    v-for="{ card: other, column } in candidates"
+                    :key="other.id"
+                    :value="other.id"
+                  >
+                    #{{ other.id }} · {{ other.title }} — {{ column }}
+                  </option>
+                </select>
+              </label>
+            </template>
+            <template v-if="dependents.length">
+              <strong>От этой задачи зависят</strong>
+              <ul class="dependency-list">
+                <li v-for="other in dependents" :key="other.id">
+                  #{{ other.id }} · {{ other.title }}
+                </li>
+              </ul>
+            </template>
+          </fieldset>
+          <template v-else-if="section === 'attachments'">
             <p v-if="activityLoading">Вложения загружаются…</p>
             <p v-else-if="activityError" class="error" role="alert">
               Не удалось загрузить вложения.
@@ -628,7 +735,29 @@ async function upload() {
   background: #e8efe9;
 }
 .section-heading {
+  flex-wrap: wrap;
   justify-content: space-between;
+}
+.dependency-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.dependency-list li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.dependency-list small {
+  display: block;
+  color: var(--mute);
+}
+.detail-section label:has(.priority-input) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .section-heading > h3 {
   margin: 0;

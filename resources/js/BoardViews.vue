@@ -93,6 +93,7 @@ function toggle(card: Card, event: Event) {
               @click="emit('open', card)"
             >
               <small>{{ label }}</small>
+              <span v-if="card.blocked" class="blocked-note">Заблокировано</span>
               {{ card.title }} <CardPriority :value="card.priority" />
             </button>
           </template>
@@ -129,7 +130,9 @@ function toggle(card: Card, event: Event) {
               displayDate(card.due_date)
             }}</time><span v-else>—</span>
           </td>
-          <td>{{ card.completed ? 'Выполнено' : 'Открыто' }}</td>
+          <td :class="{ 'blocked-note': card.blocked }">
+            {{ card.blocked ? 'Заблокировано' : card.completed ? 'Выполнено' : 'Открыто' }}
+          </td>
         </tr>
       </tbody>
     </table>
@@ -145,7 +148,7 @@ function toggle(card: Card, event: Event) {
           <input
             type="checkbox"
             :checked="card.completed"
-            :disabled="!canComplete || busy"
+            :disabled="!canComplete || busy || card.blocked"
             :aria-label="'Выполнение: ' + card.title"
             @change="toggle(card, $event)"
           />
@@ -153,6 +156,7 @@ function toggle(card: Card, event: Event) {
             <button class="text row-title" @click="emit('open', card)">{{ card.title }}</button>
             <CardPriority :value="card.priority" />
             <small>{{ column.title }}</small>
+            <span v-if="card.blocked" class="blocked-note">Заблокировано</span>
             <small>Исполнители: {{ assignees(card) }}</small>
           </div>
           <time v-if="card.due_date" :datetime="card.due_date">{{

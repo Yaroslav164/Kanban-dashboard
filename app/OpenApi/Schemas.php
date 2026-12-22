@@ -212,9 +212,11 @@ use OpenApi\Annotations as OA;
  *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
+ *     @OA\Property(property="dependency_ids", description="Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
+ *     @OA\Property(property="blocked", type="boolean", description="An open card with unfinished active prerequisites cannot be completed."),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="checklists", type="array", maxItems=20, @OA\Items(ref="#/components/schemas/CardChecklist")),
- *     required={"id", "title", "created_at", "updated_at", "column_id", "description", "position", "start_date", "due_date", "priority", "completed", "labels", "assignee_ids", "checklists"}
+ *     required={"id", "title", "created_at", "updated_at", "column_id", "description", "position", "start_date", "due_date", "priority", "completed", "labels", "dependency_ids", "blocked", "assignee_ids", "checklists"}
  * )
  *
  * @OA\Schema(
@@ -420,6 +422,7 @@ use OpenApi\Annotations as OA;
  *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
+ *     @OA\Property(property="dependency_ids", description="Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="checklists", type="array", maxItems=20, @OA\Items(ref="#/components/schemas/CardChecklist")),
  *     required={"title"}
@@ -447,6 +450,7 @@ use OpenApi\Annotations as OA;
  *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
+ *     @OA\Property(property="dependency_ids", description="Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="checklists", type="array", maxItems=20, @OA\Items(ref="#/components/schemas/CardChecklist")),
  *     @OA\Property(
@@ -462,6 +466,7 @@ use OpenApi\Annotations as OA;
  *         @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *         @OA\Property(property="completed", type="boolean"),
  *         @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
+ *         @OA\Property(property="dependency_ids", description="Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *         @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *         @OA\Property(property="checklists", type="array", maxItems=20, @OA\Items(ref="#/components/schemas/CardChecklist"))
  *     ),

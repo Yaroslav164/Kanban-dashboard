@@ -28,6 +28,15 @@ function card(id: number, dates: { start_date?: string; due_date?: string } = {}
 }
 
 describe('представления доски', () => {
+  it('находит заблокированные задачи среди открытых', () => {
+    const blocked = { ...card(1), blocked: true }
+    const filters = emptyCardFilters()
+    filters.status = 'blocked'
+    expect(matchesCard(blocked, filters, '2026-12-22')).toBe(true)
+    expect(matchesCard(card(2), filters, '2026-12-22')).toBe(false)
+    filters.status = 'open'
+    expect(matchesCard(blocked, filters, '2026-12-22')).toBe(true)
+  })
   it('фильтрует назначенный и отсутствующий приоритет', () => {
     const filters = emptyCardFilters()
     filters.priority = 'high'

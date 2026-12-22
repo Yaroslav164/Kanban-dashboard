@@ -23,6 +23,36 @@ async function register(page: Page, name: string) {
   return email
 }
 
+test('зависимость сохраняется, блокирует завершение и снимается после выполнения задачи', async ({
+  page,
+}) => {
+  await register(page, 'Автор задач')
+  await createItem(page, '＋ Создать доску', 'Запуск')
+  await createItem(page, '＋ Колонка', 'План')
+  await createItem(page, '＋ Добавить карточку', 'Макет')
+  await createItem(page, '＋ Добавить карточку', 'Вёрстка')
+  await page.getByRole('button', { name: 'Вёрстка', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Вёрстка' })
+  await dialog.getByRole('button', { name: 'Зависимости', exact: true }).click()
+  const select = dialog.getByRole('combobox', { name: 'Зависит от' })
+  await expect(select.getByRole('option')).toHaveCount(2)
+  await select.selectOption({ index: 1 })
+  await expect(dialog.getByRole('checkbox', { name: 'Карточка выполнена' })).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Сохранить карточку' }).click()
+  await expect(dialog.getByText('Карточка сохранена.')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('article').filter({ hasText: 'Вёрстка' })).toContainText(
+    'Заблокировано',
+  )
+  await page.getByRole('button', { name: 'Дела', exact: true }).click()
+  const blocked = page.getByRole('checkbox', { name: 'Выполнение: Вёрстка' })
+  await expect(blocked).toBeDisabled()
+  await page.getByRole('checkbox', { name: 'Выполнение: Макет' }).click()
+  await expect(blocked).toBeEnabled()
+  await blocked.click()
+  await expect(blocked).toBeChecked()
+})
+
 test('упоминание отправляет уведомление, а изменения видны в истории карточки', async ({
   page: owner,
   browser,

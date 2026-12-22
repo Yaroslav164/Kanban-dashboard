@@ -22,7 +22,7 @@ final class Card extends Model
 
     protected $visible = [
         'id', 'column_id', 'title', 'description', 'position', 'created_at', 'updated_at',
-        'start_date', 'due_date', 'priority', 'completed', 'labels', 'checklists', 'assignee_ids',
+        'start_date', 'due_date', 'priority', 'completed', 'labels', 'checklists', 'assignee_ids', 'dependency_ids', 'blocked',
     ];
 
     protected $attributes = [
@@ -46,9 +46,9 @@ final class Card extends Model
         'archived_at' => 'datetime',
     ];
 
-    protected $with = ['assignees:users.id'];
+    protected $with = ['assignees:users.id', 'dependencies'];
 
-    protected $appends = ['assignee_ids'];
+    protected $appends = ['assignee_ids', 'dependency_ids', 'blocked'];
 
     protected static function booted(): void
     {
@@ -70,5 +70,24 @@ final class Card extends Model
     public function getAssigneeIdsAttribute(): array
     {
         return $this->assignees->modelKeys();
+    }
+
+    public function dependencies(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'card_dependencies', 'card_id', 'dependency_id')
+            ->without(['assignees', 'dependencies'])
+            ->select(['cards.id', 'cards.completed'])
+            ->whereHas('column')
+            ->orderBy('cards.id');
+    }
+
+    public function getDependencyIdsAttribute(): array
+    {
+        return $this->dependencies->modelKeys();
+    }
+
+    public function getBlockedAttribute(): bool
+    {
+        return ! $this->completed && $this->dependencies->contains('completed', false);
     }
 }

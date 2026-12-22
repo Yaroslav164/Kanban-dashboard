@@ -61,6 +61,7 @@ const filters = defineModel<CardFilters>({ required: true })
         <select v-model="filters.status">
           <option value="">Любой</option>
           <option value="open">Открыто</option>
+          <option value="blocked">Заблокировано</option>
           <option value="complete">Выполнено</option>
         </select>
       </label>

@@ -59,6 +59,36 @@ final class CardRepository
         $card->delete();
     }
 
+    public function validDependencies(int $board, array $ids): bool
+    {
+        return Card::query()->whereKey($ids)
+            ->whereHas('column', fn (Builder $columns) => $columns->where('board_id', $board))
+            ->count() === count($ids);
+    }
+
+    /** Include archived cards so restoring a card cannot introduce a cycle. */
+    public function dependencyGraph(int $board): array
+    {
+        $edges = DB::table('card_dependencies as links')
+            ->join('cards', 'cards.id', '=', 'links.card_id')
+            ->join('columns', 'columns.id', '=', 'cards.column_id')
+            ->where('columns.board_id', $board)
+            ->whereNull('cards.deleted_at')
+            ->get(['links.card_id', 'links.dependency_id']);
+        $graph = [];
+        foreach ($edges as $edge) {
+            $graph[$edge->card_id][] = $edge->dependency_id;
+        }
+
+        return $graph;
+    }
+
+    public function syncDependencies(Card $card, array $ids): void
+    {
+        $card->dependencies()->sync($ids);
+        $card->load('dependencies');
+    }
+
     public function removeAssignee(int $board, int $user): void
     {
         DB::table('card_assignees')->where('user_id', $user)

@@ -80,8 +80,12 @@ final class CardService
         $position = $this->appendPosition($column);
         $this->validateDates(new Card, $attributes);
         $assignees = $attributes['assignee_ids'] ?? null;
-        unset($attributes['assignee_ids']);
+        $dependencies = $attributes['dependency_ids'] ?? [];
+        unset($attributes['assignee_ids'], $attributes['dependency_ids']);
         $card = $this->cards->create($column, $attributes, $position);
+        if ($dependencies !== []) {
+            $this->applyDependencies($board, $card, $dependencies, $card->completed);
+        }
         $this->syncAssignees($card, $board, $assignees);
         if ($assignees !== null) {
             $this->tracking->assignments($actor, $card, []);
@@ -100,6 +104,8 @@ final class CardService
                 $this->assertUnchanged($card, $base);
             }
             $this->validateDates($card, $attributes);
+            $this->applyDependencies($board, $card, $attributes['dependency_ids'] ?? null, $attributes['completed'] ?? null);
+            unset($attributes['dependency_ids']);
             $previousAssignees = $card->assignee_ids;
             $this->syncAssignees($card, $board, $attributes['assignee_ids'] ?? null);
             unset($attributes['assignee_ids']);
@@ -173,9 +179,45 @@ final class CardService
         }
     }
 
+    private function applyDependencies(Board $board, Card $card, ?array $ids, ?bool $completed): void
+    {
+        if ($ids !== null) {
+            if ($ids !== [] && ! $this->cards->validDependencies($board->id, $ids)) {
+                throw ValidationException::withMessages(['dependency_ids' => 'Выберите активные карточки этой доски.']);
+            }
+            if ($ids !== []) {
+                $this->ensureAcyclic($card->id, $ids, $this->cards->dependencyGraph($board->id));
+            }
+            $this->cards->syncDependencies($card, $ids);
+        }
+
+        $checkCompletion = $completed ?? ($ids !== null && $card->completed);
+        if ($checkCompletion && $card->dependencies->contains('completed', false)) {
+            throw ValidationException::withMessages(['completed' => 'Сначала завершите задачи, от которых зависит карточка.']);
+        }
+    }
+
+    private function ensureAcyclic(int $card, array $pending, array $graph): void
+    {
+        $seen = [];
+        while ($pending !== []) {
+            $id = array_pop($pending);
+            if ($id === $card) {
+                throw ValidationException::withMessages(['dependency_ids' => 'Нельзя создать циклическую зависимость.']);
+            }
+            if (! isset($seen[$id])) {
+                $seen[$id] = true;
+                array_push($pending, ...($graph[$id] ?? []));
+            }
+        }
+    }
+
     private function assertUnchanged(Card $card, array $base): void
     {
         $current = array_intersect_key($card->toArray(), $base);
+        if (isset($base['dependency_ids'])) {
+            sort($base['dependency_ids']);
+        }
         if (isset($base['assignee_ids'])) {
             sort($base['assignee_ids']);
             sort($current['assignee_ids']);

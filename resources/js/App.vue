@@ -1057,6 +1057,7 @@ const nouns = {
                     @click="openCard(card)"
                   >
                     <strong>{{ card.title }}</strong>
+                    <span v-if="card.blocked" class="blocked-note">Заблокировано</span>
                     <CardPriority :value="card.priority" />
                     <span v-if="card.description" class="card-description">{{
                       card.description
@@ -1271,6 +1272,7 @@ const nouns = {
         v-if="detail && detailCard"
         :key="detailCard.id"
         :card="detailCard"
+        :columns="store.active?.columns"
         :board-id="detail.boardId"
         :user-id="user.id"
         :can-edit="store.can('cards.edit')"

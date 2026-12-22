@@ -25,12 +25,13 @@ const card: Card = {
 
 let unmount: (() => void) | undefined
 
-function mount(details: Card = card, userId = 7, canEdit = true) {
+function mount(details: Card = card, userId = 7, canEdit = true, cards: Card[] = [details]) {
   unmount?.()
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp(CardDetails, {
     card: details,
+    columns: [{ id: 1, title: 'План', cards }],
     boardId: 1,
     userId,
     canEdit,
@@ -105,6 +106,26 @@ describe('блоки карточки', () => {
       'Посмотри задачу @teammate@example.test ',
     )
     expect(select.value).toBe('')
+  })
+
+  it('не предлагает циклы и блокирует выполнение до удаления зависимости', async () => {
+    const opened = mount(card, 7, true, [
+      card,
+      { ...card, id: 2, title: 'Макет' },
+      { ...card, id: 3, title: 'Релиз', dependency_ids: [1] },
+      { ...card, id: 4, dependency_ids: [3] },
+    ])
+    await opened.click('Зависимости')
+    const select = opened.host.querySelector<HTMLSelectElement>('.detail-section select')!
+    expect([...select.options].map((option) => option.value)).toEqual(['', '2'])
+    expect(opened.host.textContent).toContain('Релиз')
+    select.value = '2'
+    select.dispatchEvent(new Event('change'))
+    await nextTick()
+    const checkbox = opened.host.querySelector<HTMLInputElement>('.detail-check input')!
+    expect(checkbox.disabled).toBe(true)
+    await opened.click('Убрать зависимость 2')
+    expect(checkbox.disabled).toBe(false)
   })
 
   it('добавляет секции вниз и запоминает перестановку для карточки и пользователя', async () => {

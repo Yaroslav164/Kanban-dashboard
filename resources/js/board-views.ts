@@ -38,7 +38,7 @@ export interface CardFilters {
   assignee: '' | 'unassigned' | number
   label: string
   deadline: '' | 'overdue' | 'today' | 'dated' | 'undated'
-  status: '' | 'open' | 'complete'
+  status: '' | 'open' | 'complete' | 'blocked'
 }
 
 export function emptyCardFilters(): CardFilters {
@@ -57,6 +57,7 @@ export function matchesCard(card: Card, filters: CardFilters, today: string) {
   if (filters.assignee === 'unassigned' && card.assignee_ids.length) return false
   if (typeof filters.assignee === 'number' && !card.assignee_ids.includes(filters.assignee))
     return false
+  if (filters.status === 'blocked' && !card.blocked) return false
   if (filters.status && card.completed !== (filters.status === 'complete')) return false
   const due = card.due_date
   switch (filters.deadline) {

@@ -70,6 +70,8 @@ final class KanbanCardController extends KanbanController
             'labels.*.color' => 'required|string|regex:/^#[0-9a-fA-F]{6}$/D',
             'assignee_ids' => 'sometimes|array|list',
             'assignee_ids.*' => 'required|integer:strict|min:1|distinct',
+            'dependency_ids' => 'sometimes|array|list',
+            'dependency_ids.*' => 'required|integer:strict|min:1|distinct',
             'checklists' => 'sometimes|array|list|max:20',
             'checklists.*' => 'required|array:id,title,items',
             'checklists.*.id' => 'required|uuid|distinct:ignore_case',

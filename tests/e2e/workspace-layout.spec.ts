@@ -75,6 +75,34 @@ function scrollPosition(locator: Locator, to?: number) {
   }, to)
 }
 
+test('зависимости на узком экране не растягивают карточку и показывают обратную связь', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  const [first, second, third] = columns[0].cards
+  await openWorkspace(page, [
+    {
+      ...columns[0],
+      cards: [
+        { ...first, title: 'ДлинноеНазвание'.repeat(12) },
+        { ...second, dependency_ids: [first.id], blocked: true },
+        { ...third, dependency_ids: [second.id], blocked: true },
+      ],
+    },
+  ])
+  await page.getByRole('button', { name: second.title, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: second.title })
+  const section = dialog.getByRole('region', { name: 'Зависимости' })
+  await expect(section).toContainText(third.title)
+  await expect(section.getByRole('combobox')).toBeDisabled()
+  const main = dialog.locator('.card-main')
+  expect(await main.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+  await section.getByRole('button', { name: 'Убрать зависимость ' + first.id }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Карточка выполнена' })).toBeEnabled()
+  await expect(section.getByRole('combobox')).toBeEnabled()
+  expect(await main.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+})
+
 for (const width of [320, 960, 1440]) {
   test(`меню не сжимают текст карточки и колонки при ширине ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 })

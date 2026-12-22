@@ -2127,6 +2127,8 @@ components:
         - priority
         - completed
         - labels
+        - dependency_ids
+        - blocked
         - assignee_ids
         - checklists
       properties:
@@ -2179,6 +2181,17 @@ components:
           items:
             $ref: '#/components/schemas/CardLabel'
           maxItems: 50
+        dependency_ids:
+          description: 'Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.'
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          uniqueItems: true
+        blocked:
+          description: 'An open card with unfinished active prerequisites cannot be completed.'
+          type: boolean
         assignee_ids:
           type: array
           items:
@@ -2382,6 +2395,14 @@ components:
           items:
             $ref: '#/components/schemas/CardLabel'
           maxItems: 50
+        dependency_ids:
+          description: 'Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.'
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          uniqueItems: true
         assignee_ids:
           type: array
           items:
@@ -2431,6 +2452,14 @@ components:
           items:
             $ref: '#/components/schemas/CardLabel'
           maxItems: 50
+        dependency_ids:
+          description: 'Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.'
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+          uniqueItems: true
         assignee_ids:
           type: array
           items:
@@ -2478,6 +2507,14 @@ components:
               items:
                 $ref: '#/components/schemas/CardLabel'
               maxItems: 50
+            dependency_ids:
+              description: 'Direct prerequisites on this board. Only active cards are visible. Self references and cycles are rejected. Send an empty list to clear.'
+              type: array
+              items:
+                type: integer
+                format: int64
+                minimum: 1
+              uniqueItems: true
             assignee_ids:
               type: array
               items:

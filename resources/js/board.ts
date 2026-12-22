@@ -11,6 +11,8 @@ export const priorityLabels = { high: 'Высокий', medium: 'Средний'
 export type Priority = keyof typeof priorityLabels
 
 export interface Card extends Summary {
+  dependency_ids?: number[]
+  blocked?: boolean
   priority?: Priority | null
   column_id: number
   description: string | null
