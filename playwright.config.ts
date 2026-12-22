@@ -15,8 +15,9 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
         },
         {
-          command: 'php artisan reverb:start --host=localhost --port=8080',
+          command: 'php artisan reverb:start --host=127.0.0.1 --port=8080',
           port: 8080,
+          stderr: 'pipe',
           reuseExistingServer: !process.env.CI,
         },
       ],

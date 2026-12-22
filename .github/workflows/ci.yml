@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       DB_PORT: 15432
+      REVERB_HOST: 127.0.0.1
+      VITE_REVERB_HOST: 127.0.0.1
     timeout-minutes: 15
     services:
       postgres:
