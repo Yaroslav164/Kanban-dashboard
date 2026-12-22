@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { HttpError, request } from './api'
-import type { BoardMember, Card } from './board'
+import { priorityLabels, type BoardMember, type Card } from './board'
 import CardHistory from './CardHistory.vue'
 
 const props = defineProps<{
@@ -37,6 +37,7 @@ function fields(card: Card) {
     description: card.description ?? '',
     start_date: card.start_date ?? '',
     due_date: card.due_date ?? '',
+    priority: card.priority ?? null,
     completed: card.completed,
     labels: card.labels.map((label) => ({ ...label })),
     assignee_ids: [...card.assignee_ids],
@@ -317,6 +318,15 @@ async function upload() {
       <form @submit.prevent="save">
         <fieldset :disabled="!canEdit || busy">
           <label>Название<input v-model="draft.title" required maxlength="255" /></label>
+          <label
+            >Приоритет
+            <select v-model="draft.priority" class="priority-input">
+              <option :value="null">Без приоритета</option>
+              <option v-for="(label, value) in priorityLabels" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+          </label>
           <label>Описание<textarea v-model="draft.description" maxlength="10000" rows="3" /></label>
           <label class="detail-check"
             ><input v-model="draft.completed" type="checkbox" /> Карточка выполнена</label
@@ -554,7 +564,7 @@ async function upload() {
         <label>Комментарий<textarea v-model="comment" maxlength="10000" rows="3" required /></label>
         <label v-if="mentionable.length">
           Упомянуть участника
-          <select :disabled="busy" @change="insertMention">
+          <select aria-label="Упомянуть участника" :disabled="busy" @change="insertMention">
             <option value="">Выберите участника</option>
             <option v-for="person in mentionable" :key="person.id" :value="person.email">
               {{ person.name }} ({{ person.email }})

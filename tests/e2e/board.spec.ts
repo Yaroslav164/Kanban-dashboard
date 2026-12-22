@@ -276,6 +276,7 @@ test('карточка хранит детали, работает во всех
   await card.getByLabel('Срок', { exact: true }).fill(today.getFullYear() + '-' + month + '-02')
   await section('Метки').click()
   await card.getByLabel('Новая метка').fill('Срочно')
+  await card.getByRole('combobox', { name: 'Приоритет', exact: true }).selectOption('high')
   await card.getByRole('button', { name: 'Добавить метку' }).click()
   await section('Участники').click()
   await card.getByRole('checkbox', { name: 'Автор карточки' }).check()
@@ -310,6 +311,7 @@ test('карточка хранит детали, работает во всех
   await expect(page.getByRole('table', { name: 'Список карточек' })).toContainText(
     'Подготовить отчёт',
   )
+  await expect(page.getByRole('table')).toContainText('Высокий приоритет')
   await page.getByRole('button', { name: 'Дела', exact: true }).click()
   await expect(page.getByText('Исполнители: Автор карточки', { exact: true })).toBeVisible()
   await page.getByRole('checkbox', { name: 'Выполнение: Подготовить отчёт' }).click()

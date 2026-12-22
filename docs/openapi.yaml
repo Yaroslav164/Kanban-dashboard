@@ -2124,6 +2124,7 @@ components:
         - position
         - start_date
         - due_date
+        - priority
         - completed
         - labels
         - assignee_ids
@@ -2163,6 +2164,14 @@ components:
           type: string
           format: date
           nullable: true
+        priority:
+          type: string
+          nullable: true
+          enum:
+            - low
+            - medium
+            - high
+            - null
         completed:
           type: boolean
         labels:
@@ -2358,6 +2367,14 @@ components:
           type: string
           format: date
           nullable: true
+        priority:
+          type: string
+          nullable: true
+          enum:
+            - low
+            - medium
+            - high
+            - null
         completed:
           type: boolean
         labels:
@@ -2399,6 +2416,14 @@ components:
           type: string
           format: date
           nullable: true
+        priority:
+          type: string
+          nullable: true
+          enum:
+            - low
+            - medium
+            - high
+            - null
         completed:
           type: boolean
         labels:
@@ -2438,6 +2463,14 @@ components:
               type: string
               format: date
               nullable: true
+            priority:
+              type: string
+              nullable: true
+              enum:
+                - low
+                - medium
+                - high
+                - null
             completed:
               type: boolean
             labels:

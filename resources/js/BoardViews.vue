@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardPriority from './CardPriority.vue'
 import { computed, ref } from 'vue'
 import type { BoardMember, Card, Column } from './board'
 import { calendarMonth, dateKey, datesFor, sortTasks } from './board-views'
@@ -92,7 +93,7 @@ function toggle(card: Card, event: Event) {
               @click="emit('open', card)"
             >
               <small>{{ label }}</small>
-              {{ card.title }}
+              {{ card.title }} <CardPriority :value="card.priority" />
             </button>
           </template>
         </div>
@@ -114,7 +115,9 @@ function toggle(card: Card, event: Event) {
       <tbody>
         <tr v-for="{ card, column } in rows" :key="card.id">
           <td>
-            <button class="text row-title" @click="emit('open', card)">{{ card.title }}</button>
+            <button class="text row-title" @click="emit('open', card)">
+              {{ card.title }} <CardPriority :value="card.priority" />
+            </button>
           </td>
           <td>{{ column.title }}</td>
           <td>
@@ -148,7 +151,9 @@ function toggle(card: Card, event: Event) {
             @change="toggle(card, $event)"
           />
           <div>
-            <button class="text row-title" @click="emit('open', card)">{{ card.title }}</button>
+            <button class="text row-title" @click="emit('open', card)">
+              {{ card.title }} <CardPriority :value="card.priority" />
+            </button>
             <small>{{ column.title }}</small>
             <small>Исполнители: {{ assignees(card) }}</small>
           </div>

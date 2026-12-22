@@ -90,8 +90,14 @@ describe('блоки карточки', () => {
     )
     const { host, setValue } = mount()
     setValue('Комментарий', 'Посмотри задачу')
-    await vi.waitFor(() => expect(host.querySelector('select')).not.toBeNull())
-    const select = host.querySelector('select')!
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector<HTMLSelectElement>('select[aria-label="Упомянуть участника"]'),
+      ).not.toBeNull(),
+    )
+    const select = host.querySelector<HTMLSelectElement>(
+      'select[aria-label="Упомянуть участника"]',
+    )!
     select.value = 'teammate@example.test'
     select.dispatchEvent(new Event('change'))
     await nextTick()
@@ -149,9 +155,13 @@ describe('блоки карточки', () => {
     await opened.click('Добавить пункт')
     await opened.click('Даты')
     opened.setValue('Срок', '2026-12-01')
+    const priority = opened.host.querySelector<HTMLSelectElement>('.priority-input')!
+    priority.value = 'high'
+    priority.dispatchEvent(new Event('change'))
     opened.setValue('Описание', 'Новые данные')
     await opened.click('Сохранить карточку')
     expect(mockRequest).toHaveBeenCalledWith('/api/columns/1/cards/1', 'PATCH', {
+      priority: 'high',
       description: 'Новые данные',
       due_date: '2026-12-01',
       labels: [{ name: 'Срочно', color: '#5268c1' }],
@@ -162,7 +172,7 @@ describe('блоки карточки', () => {
           items: [{ id: expect.any(String), title: 'Собрать отчёт', completed: false }],
         },
       ],
-      base: { description: null, due_date: null, labels: [], checklists: [] },
+      base: { priority: null, description: null, due_date: null, labels: [], checklists: [] },
     })
     await vi.waitFor(() =>
       expect(opened.host.querySelector('[role="status"]')?.textContent).toContain('сохранена'),

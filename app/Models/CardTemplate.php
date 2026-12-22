@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class CardTemplate extends Model
 {
-    protected $fillable = ['board_id', 'name', 'title', 'description', 'labels', 'checklists'];
+    protected $fillable = ['board_id', 'name', 'title', 'description', 'priority', 'labels', 'checklists'];
 
     protected $visible = ['id', 'name', 'title', 'description'];
 

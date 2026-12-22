@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardPriority from './CardPriority.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { HttpError, request } from './api'
 import {
@@ -1054,6 +1055,7 @@ const nouns = {
                     @click="openCard(card)"
                   >
                     <strong>{{ card.title }}</strong>
+                    <CardPriority :value="card.priority" />
                     <span v-if="card.description" class="card-description">{{
                       card.description
                     }}</span>

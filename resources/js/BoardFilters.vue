@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BoardMember } from './board'
+import { priorityLabels, type BoardMember } from './board'
 import { emptyCardFilters, type CardFilters } from './board-views'
 
 defineProps<{
@@ -44,6 +44,16 @@ const filters = defineModel<CardFilters>({ required: true })
           <option value="today">Сегодня</option>
           <option value="dated">Со сроком</option>
           <option value="undated">Без срока</option>
+        </select>
+      </label>
+      <label>
+        Приоритет
+        <select v-model="filters.priority">
+          <option value="">Любой</option>
+          <option v-for="(label, value) in priorityLabels" :key="value" :value="value">
+            {{ label }}
+          </option>
+          <option value="none">Без приоритета</option>
         </select>
       </label>
       <label>

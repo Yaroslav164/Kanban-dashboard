@@ -28,6 +28,15 @@ function card(id: number, dates: { start_date?: string; due_date?: string } = {}
 }
 
 describe('представления доски', () => {
+  it('фильтрует назначенный и отсутствующий приоритет', () => {
+    const filters = emptyCardFilters()
+    filters.priority = 'high'
+    expect(matchesCard({ ...card(1), priority: 'high' }, filters, '2026-12-22')).toBe(true)
+    expect(matchesCard({ ...card(1), priority: 'medium' }, filters, '2026-12-22')).toBe(false)
+    filters.priority = 'none'
+    expect(matchesCard({ ...card(1), priority: null }, filters, '2026-12-22')).toBe(true)
+    expect(matchesCard({ ...card(1), priority: 'low' }, filters, '2026-12-22')).toBe(false)
+  })
   it('сочетает поиск в описании, метку, исполнителя, срок и статус', () => {
     const task = {
       ...card(1, { due_date: '2026-11-23' }),

@@ -68,6 +68,7 @@ final class CardService
             return $transaction->commit($this->append($owner, $board, $column, [
                 'title' => $template->title,
                 'description' => $template->description,
+                'priority' => $template->priority,
                 'labels' => $template->labels,
                 'checklists' => $checklists,
             ]));

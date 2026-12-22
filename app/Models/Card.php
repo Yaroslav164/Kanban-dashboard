@@ -17,18 +17,19 @@ final class Card extends Model
     public const ACTIVE_SCOPE = 'unarchived';
 
     protected $fillable = [
-        'column_id', 'title', 'description', 'position', 'start_date', 'due_date', 'completed', 'labels', 'checklists',
+        'column_id', 'title', 'description', 'position', 'start_date', 'due_date', 'priority', 'completed', 'labels', 'checklists',
     ];
 
     protected $visible = [
         'id', 'column_id', 'title', 'description', 'position', 'created_at', 'updated_at',
-        'start_date', 'due_date', 'completed', 'labels', 'checklists', 'assignee_ids',
+        'start_date', 'due_date', 'priority', 'completed', 'labels', 'checklists', 'assignee_ids',
     ];
 
     protected $attributes = [
         'description' => null,
         'start_date' => null,
         'due_date' => null,
+        'priority' => null,
         'completed' => false,
         'labels' => '[]',
         'checklists' => '[]',

@@ -24,6 +24,7 @@ it('keeps a reusable snapshot with fresh incomplete checklists', function () {
     $source = $this->postJson($this->cards, [
         'title' => 'Release',
         'description' => 'Review configuration',
+        'priority' => 'high',
         'completed' => true,
         'start_date' => '2026-11-10',
         'due_date' => '2026-11-20',
@@ -47,6 +48,7 @@ it('keeps a reusable snapshot with fresh incomplete checklists', function () {
         ->assertCreated()
         ->assertJsonPath('data.title', 'Release')
         ->assertJsonPath('data.description', 'Review configuration')
+        ->assertJsonPath('data.priority', 'high')
         ->assertJsonPath('data.labels', $labels)
         ->assertJsonPath('data.completed', false)
         ->assertJsonPath('data.assignee_ids', [])

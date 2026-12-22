@@ -7,7 +7,11 @@ export interface Summary {
   id: number
   title: string
 }
+export const priorityLabels = { high: 'Высокий', medium: 'Средний', low: 'Низкий' } as const
+export type Priority = keyof typeof priorityLabels
+
 export interface Card extends Summary {
+  priority?: Priority | null
   column_id: number
   description: string | null
   position: number

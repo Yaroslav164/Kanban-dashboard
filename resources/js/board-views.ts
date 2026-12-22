@@ -1,4 +1,4 @@
-import type { Card } from './board'
+import type { Card, Priority } from './board'
 
 export function dateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -33,6 +33,7 @@ export function sortTasks(a: Pick<Card, 'due_date'>, b: Pick<Card, 'due_date'>) 
 }
 
 export interface CardFilters {
+  priority: Priority | '' | 'none'
   query: string
   assignee: '' | 'unassigned' | number
   label: string
@@ -41,7 +42,7 @@ export interface CardFilters {
 }
 
 export function emptyCardFilters(): CardFilters {
-  return { query: '', assignee: '', label: '', deadline: '', status: '' }
+  return { priority: '', query: '', assignee: '', label: '', deadline: '', status: '' }
 }
 
 export function matchesCard(card: Card, filters: CardFilters, today: string) {
@@ -51,6 +52,7 @@ export function matchesCard(card: Card, filters: CardFilters, today: string) {
     ![card.title, card.description].some((field) => field?.toLocaleLowerCase().includes(query))
   )
     return false
+  if (filters.priority && (card.priority ?? 'none') !== filters.priority) return false
   if (filters.label && !card.labels.some(({ name }) => name === filters.label)) return false
   if (filters.assignee === 'unassigned' && card.assignee_ids.length) return false
   if (typeof filters.assignee === 'number' && !card.assignee_ids.includes(filters.assignee))

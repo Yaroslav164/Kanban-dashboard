@@ -1421,3 +1421,12 @@ dialog .actions {
     padding: 24px;
   }
 }
+
+.priority-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  padding: 9px;
+}

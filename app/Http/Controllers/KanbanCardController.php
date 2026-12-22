@@ -62,6 +62,7 @@ final class KanbanCardController extends KanbanController
         return [
             'start_date' => 'sometimes|nullable|date_format:Y-m-d|after:0000-12-31',
             'due_date' => 'sometimes|nullable|date_format:Y-m-d|after:0000-12-31',
+            'priority' => 'sometimes|nullable|string|in:low,medium,high',
             'completed' => 'sometimes|required|boolean:strict',
             'labels' => 'sometimes|array|list|max:50',
             'labels.*' => 'required|array:name,color',

@@ -209,11 +209,12 @@ use OpenApi\Annotations as OA;
  *     ),
  *     @OA\Property(property="start_date", type="string", format="date", nullable=true),
  *     @OA\Property(property="due_date", type="string", format="date", nullable=true, description="On or after start_date"),
+ *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
  *     @OA\Property(property="checklists", type="array", maxItems=20, @OA\Items(ref="#/components/schemas/CardChecklist")),
- *     required={"id", "title", "created_at", "updated_at", "column_id", "description", "position", "start_date", "due_date", "completed", "labels", "assignee_ids", "checklists"}
+ *     required={"id", "title", "created_at", "updated_at", "column_id", "description", "position", "start_date", "due_date", "priority", "completed", "labels", "assignee_ids", "checklists"}
  * )
  *
  * @OA\Schema(
@@ -416,6 +417,7 @@ use OpenApi\Annotations as OA;
  *     ),
  *     @OA\Property(property="start_date", type="string", format="date", nullable=true),
  *     @OA\Property(property="due_date", type="string", format="date", nullable=true, description="On or after start_date"),
+ *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
@@ -442,6 +444,7 @@ use OpenApi\Annotations as OA;
  *     ),
  *     @OA\Property(property="start_date", type="string", format="date", nullable=true),
  *     @OA\Property(property="due_date", type="string", format="date", nullable=true, description="On or after start_date"),
+ *     @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *     @OA\Property(property="completed", type="boolean"),
  *     @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
  *     @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),
@@ -456,6 +459,7 @@ use OpenApi\Annotations as OA;
  *         @OA\Property(property="description", type="string", nullable=true, maxLength=10000),
  *         @OA\Property(property="start_date", type="string", format="date", nullable=true),
  *         @OA\Property(property="due_date", type="string", format="date", nullable=true),
+ *         @OA\Property(property="priority", type="string", nullable=true, enum={"low","medium","high",null}),
  *         @OA\Property(property="completed", type="boolean"),
  *         @OA\Property(property="labels", type="array", maxItems=50, @OA\Items(ref="#/components/schemas/CardLabel")),
  *         @OA\Property(property="assignee_ids", type="array", uniqueItems=true, @OA\Items(type="integer", format="int64", minimum=1)),

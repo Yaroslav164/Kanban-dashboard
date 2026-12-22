@@ -36,6 +36,7 @@ final class CardTemplateService
             $template = $this->templates->create($board, $name, [
                 'title' => $card->title,
                 'description' => $card->description,
+                'priority' => $card->priority,
                 'labels' => $card->labels,
                 'checklists' => $card->checklists,
             ]);

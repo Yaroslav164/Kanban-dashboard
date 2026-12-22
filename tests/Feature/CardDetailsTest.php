@@ -152,3 +152,14 @@ it('limits the number of attachments per card and frees a slot after deletion', 
     $this->deleteJson("$url/$first")->assertNoContent();
     $upload()->assertCreated();
 });
+
+it('validates, protects and clears priority independently of other card fields', function () {
+    $this->getJson($this->cardUrl)->assertJsonPath('data.priority', null);
+    $this->patchJson($this->cardUrl, ['priority' => 'urgent'])->assertUnprocessable();
+    $this->patchJson($this->cardUrl, ['priority' => 'medium', 'base' => ['priority' => null]])
+        ->assertOk()->assertJsonPath('data.priority', 'medium');
+    $this->patchJson($this->cardUrl, ['priority' => 'low', 'base' => ['priority' => null]])->assertConflict();
+    $this->actingAs($this->member)->patchJson($this->cardUrl, ['priority' => 'high'])->assertForbidden();
+    $this->actingAs($this->owner)->patchJson($this->cardUrl, ['priority' => null, 'base' => ['priority' => 'medium']])
+        ->assertOk()->assertJsonPath('data.priority', null);
+});

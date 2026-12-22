@@ -32,6 +32,7 @@ final class DemoBoardService
             'title' => 'Подготовить демо проекта',
             'description' => 'Раскройте блоки карточки, чтобы посмотреть метки, даты, исполнителя, чеклист и вложение. Перетащите карточку в другую колонку или откройте её в режиме «Дела» или «Календарь».',
             'labels' => [['name' => 'Пример', 'color' => '#5268c1']],
+            'priority' => 'high',
             'start_date' => $today->toDateString(),
             'due_date' => $today->copy()->addDays(3)->toDateString(),
             'checklists' => [[
