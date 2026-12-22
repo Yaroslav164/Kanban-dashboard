@@ -25,13 +25,13 @@ const columns = Array.from({ length: 6 }, (_, index) => {
   return { id, title: `Колонка ${id}`, cards }
 })
 
-async function openWorkspace(page: Page) {
+async function openWorkspace(page: Page, lanes = columns) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.routeWebSocket('**/app/**', () => {})
   const routes = new Map<string, unknown>([
     ['/api/auth/me', user],
     ['/api/boards', boards],
-    ['/api/boards/1', { ...board, columns }],
+    ['/api/boards/1', { ...board, columns: lanes }],
     ['/api/boards/1/members', [{ ...user, role: 'owner' }]],
     ['/api/me/notifications', []],
     ['/api/me/tasks', []],
@@ -73,6 +73,72 @@ function scrollPosition(locator: Locator, to?: number) {
     }
     return -1
   }, to)
+}
+
+for (const width of [320, 960, 1440]) {
+  test(`меню не сжимают текст карточки и колонки при ширине ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 })
+    const column = columns[0]
+    await openWorkspace(page, [
+      {
+        ...column,
+        title: 'Проверка'.repeat(7),
+        cards: [
+          {
+            ...column.cards[0],
+            title: 'Gggddbdd',
+            description: 'Hdhdhdrhrh',
+            assignee_ids: [user.id],
+          },
+          { ...column.cards[1], title: 'Проект'.repeat(6), description: 'Подробности'.repeat(5) },
+        ],
+      },
+    ])
+    const lane = page.locator('.lane').first()
+    const heading = lane.locator('.lane-head h2')
+    const original = await heading.boundingBox()
+    const settings = lane.locator('.lane-head summary')
+    await settings.click()
+    await expect(lane.getByText('Настройки колонки')).toBeInViewport({ ratio: 1 })
+    expect(await heading.boundingBox()).toEqual(original)
+    await settings.press('Escape')
+    const stack = lane.locator('.lane-cards')
+    // Leave room for both cards, but force scrolling once the action menu opens.
+    await stack.evaluate((node) => {
+      const last = node.lastElementChild!
+      const height = last.getBoundingClientRect().bottom - node.getBoundingClientRect().top + 16
+      node.style.maxHeight = height + 'px'
+    })
+    expect(await stack.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0)
+    for (const index of [0, 1]) {
+      const card = lane.locator('article').nth(index)
+      const toggle = card.locator('summary')
+      const layout = () =>
+        card
+          .locator('.card-body, strong, .card-description, summary, .board-card-assignees')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const { x, y, width, height } = node.getBoundingClientRect()
+              return { x, y, width, height }
+            }),
+          )
+      const before = await layout()
+      await toggle.click()
+      await expect(card.getByText('Переместить…')).toBeVisible()
+      expect(await layout()).toEqual(before)
+      expect(await card.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+      expect(await stack.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(
+        0,
+      )
+      await toggle.press('Tab')
+      await expect(card.getByText('Переместить…')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(toggle).toBeFocused()
+      expect(await layout()).toEqual(before)
+    }
+    expect(await stack.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0)
+    expect(await documentScroll(page)).toEqual({ height: 0, width: 0, y: 0 })
+  })
 }
 
 test('длинные списки досок и карточек прокручиваются независимо в границах экрана', async ({

@@ -694,6 +694,7 @@ textarea {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   overscroll-behavior-y: contain;
   padding: 3px;
 }
@@ -778,9 +779,10 @@ summary {
 .menu button:hover {
   background: #eef2e8;
 }
-article {
-  display: flex;
-  align-items: flex-start;
+.lane-cards article {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
@@ -791,15 +793,20 @@ article {
 .lane-cards article:hover {
   border-color: #a99aca;
 }
-.lane-cards article:has(> details[open]) {
-  flex-wrap: wrap;
+.lane-cards article:has(> details) .card-body {
+  margin-right: 36px;
+  min-height: 30px;
 }
-.lane-cards article > details[open] {
-  flex-basis: 100%;
+.lane-cards article > details {
+  position: static;
+  order: 1;
 }
-.lane-cards article > details[open] > summary {
-  width: fit-content;
-  margin-left: auto;
+.lane-cards article > details > summary {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  text-align: center;
 }
 .lane-cards .menu {
   position: static;
@@ -810,9 +817,6 @@ article {
 .board-saving {
   color: var(--mute);
   font-size: 0.75rem;
-}
-.lane-cards article.drop-before {
-  position: relative;
 }
 .drop-before::before,
 .drop-line {
@@ -834,18 +838,13 @@ article {
   margin-inline: 3px;
 }
 .card-body {
-  flex: 1;
   min-width: 0;
   padding: 0;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.lane-cards article:has(> .board-card-assignees) {
-  flex-wrap: wrap;
-}
 .board-card-assignees {
   display: flex;
-  flex: 0 0 100%;
   align-items: center;
   gap: 5px;
   margin-top: 5px;
@@ -1399,6 +1398,10 @@ dialog .actions {
     flex-basis: min(270px, 82vw);
   }
   .lane :is(.add-card, .card-body, .menu button, summary) {
+    min-height: 44px;
+  }
+  .lane-cards article:has(> details) .card-body {
+    margin-right: 48px;
     min-height: 44px;
   }
   .lane summary {
